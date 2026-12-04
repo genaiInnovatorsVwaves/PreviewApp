@@ -4,6 +4,7 @@
 @import "./styles/nst/themes/theme-blue.css";
 @import "./styles/nst/themes/theme-black.css";
 @import "./styles/nst/themes/theme-green.css";
+@import "./styles/console.css";
 
 @tailwind base;
 @tailwind components;

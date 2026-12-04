@@ -1,22 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
-import { ArrowLeft, Play } from "lucide-react";
 import { getAppData } from "../data";
-import { ChatPanel, type Stage } from "../components/builder/ChatPanel";
-import { StageStepper } from "../components/builder/StageStepper";
-import { Tabs } from "../components/ui/Tabs";
-import { OverviewTab, ArchitectureTab, UseCasesTab, EntitiesTab, PersonaTab } from "../components/builder/ThinkStage";
-import { CreateStage } from "../components/builder/CreateStage";
-import { OperateStage } from "../components/builder/OperateStage";
-import { DocumentGallery } from "../components/builder/DocumentGallery";
-
-const THINK_TABS = [
-  { key: "overview", label: "Overview" },
-  { key: "architecture", label: "Architecture" },
-  { key: "use-cases", label: "Use Cases" },
-  { key: "entities", label: "Entities" },
-  { key: "persona", label: "Persona" },
-];
+import { StudioWorkspace } from "../components/studio/StudioWorkspace";
+import { ConsoleShell } from "../components/console/ConsoleShell";
 
 // Product Lifecycle Management is shared across nsi/osi/esi, but each platform's real deployment
 // lives at a different URL — resolve which one to open based on which catalog route linked here.
@@ -38,8 +24,6 @@ export default function AppBuilder() {
     const url = PLC_PREVIEW_URLS[platform];
     return url ? { ...rawData, externalPreviewUrl: url } : rawData;
   }, [rawData, backTo]);
-  const [stage, setStage] = useState<Stage>("think");
-  const [tab, setTab] = useState("overview");
 
   if (!data) {
     return (
@@ -52,77 +36,13 @@ export default function AppBuilder() {
     );
   }
 
+  // Both Innovate (application development) and Modernize (Git import, document gallery) projects
+  // use the live studio workspace; Modernize adds the documentation gallery and pending decisions.
   return (
-    <div data-theme="black" className="builder-theme flex h-screen flex-col bg-background text-foreground">
-      <header
-        className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-8 py-4"
-        style={{ borderBottom: "1px solid var(--vw-color-slate-200)", background: "var(--vw-color-white)", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}
-      >
-        <div className="flex items-center gap-4 justify-self-start">
-          <button
-            onClick={() => navigate(backTo)}
-            title="Back to catalog"
-            className="flex size-10 items-center justify-center transition-transform hover:scale-105"
-            style={{
-              borderRadius: "var(--vw-radius-md)",
-              background: "var(--color-primary, var(--vw-color-accent-500))",
-              boxShadow: "0 4px 12px -2px rgba(0,0,0,0.2)",
-            }}
-          >
-            <ArrowLeft className="size-5" style={{ color: "#fff" }} />
-          </button>
-          <div>
-            <div className="vw-card-title-lg">{data.title}</div>
-            <div style={{ fontSize: "var(--vw-font-label-sm)", color: "var(--vw-color-gray-500)" }}>Powered by CodeSingularity</div>
-          </div>
-        </div>
-
-        <div className="justify-self-center">
-          <StageStepper stage={stage} onStageChange={setStage} />
-        </div>
-
-        <div className="justify-self-end">
-          <button
-            type="button"
-            onClick={() => window.open(data.externalPreviewUrl ?? `/preview/${data.id}`, "_blank", "noopener,noreferrer")}
-            title="Open the live application preview"
-            className="nst-btn nst-btn--filled flex items-center gap-2"
-          >
-            <Play className="size-4" />
-            Preview
-          </button>
-        </div>
-      </header>
-
-      <div className="relative flex flex-1 overflow-hidden">
-        <ChatPanel chat={data.chat} />
-
-        <div className="flex flex-1 flex-col overflow-hidden bg-background">
-          {stage === "think" && data.documentGallery && (
-            <div className="flex-1 overflow-y-auto p-8">
-              <DocumentGallery data={data} />
-            </div>
-          )}
-
-          {stage === "think" && !data.documentGallery && (
-            <div className="flex flex-1 flex-col overflow-hidden">
-              <Tabs tabs={THINK_TABS} active={tab} onChange={setTab} />
-              <div className="flex-1 overflow-y-auto p-8">
-                <div className="space-y-6">
-                  {tab === "overview" && <OverviewTab data={data} />}
-                  {tab === "architecture" && <ArchitectureTab data={data} />}
-                  {tab === "use-cases" && <UseCasesTab data={data} />}
-                  {tab === "entities" && <EntitiesTab data={data} />}
-                  {tab === "persona" && <PersonaTab data={data} />}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {stage === "create" && <CreateStage data={data} />}
-          {stage === "operate" && <OperateStage data={data} />}
-        </div>
-      </div>
+    <div className="h-screen">
+      <ConsoleShell>
+        <StudioWorkspace data={data} onClose={() => navigate(backTo)} previewUrl={data.externalPreviewUrl ?? `/preview/${data.id}`} />
+      </ConsoleShell>
     </div>
   );
 }

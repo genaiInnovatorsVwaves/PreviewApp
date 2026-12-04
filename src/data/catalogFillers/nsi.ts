@@ -266,7 +266,7 @@ export const nsiFillers: CatalogCard[] = [
     title: "Legal Contract Repository",
     category: "Application development",
     description:
-      "Centralizes every commercial, vendor, and interconnect agreement with AI-assisted clause search, cutting the hours General Counsel's team spends hunting for obligations buried in old PDFs.",
+      "Centralizes every commercial, vendor, and interconnect agreement with Code Singularity-assisted clause search, cutting the hours General Counsel's team spends hunting for obligations buried in old PDFs.",
     author: "Chetan",
     minutesAgo: 162,
     platforms: ["nsi"],

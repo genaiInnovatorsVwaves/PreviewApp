@@ -5,8 +5,15 @@ import { esiFillers } from "./catalogFillers/esi";
 import { nsmFillers } from "./catalogFillers/nsm";
 import { osmFillers } from "./catalogFillers/osm";
 import { esmFillers } from "./catalogFillers/esm";
+import { procurementCard, fieldServiceCard } from "./showcase/innovate";
+import { billingCard, bankingCard } from "./showcase/modernize";
 
 const baseCatalog: CatalogCard[] = [
+  // Hand-written showcase applications: listed first on every Innovate and Modernize page.
+  procurementCard,
+  fieldServiceCard,
+  billingCard,
+  bankingCard,
   {
     id: "ran",
     title: "RAN",
@@ -95,7 +102,7 @@ const baseCatalog: CatalogCard[] = [
     title: "M&A Due Diligence Room",
     category: "Application development",
     description:
-      "Secure deal room for the CEO and Corp Dev team — AI-assisted synergy modeling, red-flag detection across target financials, and integration-readiness tracking from LOI to Day 1.",
+      "Secure deal room for the CEO and Corp Dev team — Code Singularity-assisted synergy modeling, red-flag detection across target financials, and integration-readiness tracking from LOI to Day 1.",
     author: "Prem",
     minutesAgo: 37,
     platforms: ["nsi"],
@@ -147,7 +154,7 @@ const baseCatalog: CatalogCard[] = [
     title: "DevSecOps",
     category: "Platform engineering",
     description:
-      "Delivery pipeline, supply-chain security, and release-quality signals on one Kubernetes-native dashboard — DORA metrics, reachable-vulnerability findings, and AI-recommended fixes at the production gate.",
+      "Delivery pipeline, supply-chain security, and release-quality signals on one Kubernetes-native dashboard — DORA metrics, reachable-vulnerability findings, and Code Singularity-recommended fixes at the production gate.",
     author: "Yashraj",
     minutesAgo: 8,
     featured: "structured",
@@ -169,7 +176,7 @@ const baseCatalog: CatalogCard[] = [
     title: "FinOps",
     category: "Platform engineering",
     description:
-      "Cloud and Kubernetes cost governance with AI-powered savings insights — anomaly detection, idle-resource identification, and budget forecasting that beats peer optimization rates by double digits.",
+      "Cloud and Kubernetes cost governance with Code Singularity-powered savings insights — anomaly detection, idle-resource identification, and budget forecasting that beats peer optimization rates by double digits.",
     author: "Yashraj",
     minutesAgo: 13,
     featured: "structured",
@@ -521,6 +528,8 @@ export const PLATFORM_TOTAL: Record<PlatformKey, number> = {
   esm: 187,
 };
 
+const SHOWCASE_INNOVATE = [procurementCard.id, fieldServiceCard.id];
+const SHOWCASE_MODERNIZE = [billingCard.id, bankingCard.id];
 const OSI_TOP = ["devsecops", "managed-service-ops", "finops", "product-lifecycle-management"];
 const ESI_TOP = ["telecom-rollout", "construct-os", "oil-gas", "product-lifecycle-management"];
 const ESM_TOP = ["contract-lifecycle-manager"];
@@ -537,12 +546,12 @@ function orderFor(platform: PlatformKey, top: string[] = []): string[] {
 }
 
 export const PLATFORM_ORDER: Record<PlatformKey, string[]> = {
-  nsi: orderFor("nsi"),
-  osi: orderFor("osi", OSI_TOP),
-  esi: orderFor("esi", ESI_TOP),
+  nsi: orderFor("nsi", SHOWCASE_INNOVATE),
+  osi: orderFor("osi", [...SHOWCASE_INNOVATE, ...OSI_TOP]),
+  esi: orderFor("esi", [...SHOWCASE_INNOVATE, ...ESI_TOP]),
   // /*m routes are Git-import → generated-documentation catalogs: every listed app must have a documentGallery,
   // so these intentionally do NOT reuse the chat-driven /*i flagships (product-lifecycle-management, ran, etc.).
-  nsm: orderFor("nsm"),
-  osm: orderFor("osm"),
-  esm: orderFor("esm", ESM_TOP),
+  nsm: orderFor("nsm", SHOWCASE_MODERNIZE),
+  osm: orderFor("osm", SHOWCASE_MODERNIZE),
+  esm: orderFor("esm", [...SHOWCASE_MODERNIZE, ...ESM_TOP]),
 };

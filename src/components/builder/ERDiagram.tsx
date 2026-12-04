@@ -30,7 +30,8 @@ function rectBoundaryPoint(cx: number, cy: number, w: number, h: number, tx: num
   return { x: cx + dx * scale, y: cy + dy * scale };
 }
 
-function EntityBox({ table, innerRef }: { table: DataDictionaryEntity; innerRef: (el: HTMLDivElement | null) => void }) {
+function EntityBox({ table, innerRef, light }: { table: DataDictionaryEntity; innerRef: (el: HTMLDivElement | null) => void; light?: boolean }) {
+  if (light) return <LightEntityBox table={table} innerRef={innerRef} />;
   return (
     <div
       ref={innerRef}
@@ -77,7 +78,38 @@ function EntityBox({ table, innerRef }: { table: DataDictionaryEntity; innerRef:
   );
 }
 
-function DiagramCanvas({ data, zoom }: { data: AppData; zoom: number }) {
+
+/** Light variant — matches the live studio ER canvas: white table cards, "TABLE" header with field count, PK/FK badges. */
+const MOD_LABEL = { PK: "Key", FK: "Link", UK: "Unique" } as const;
+
+function LightEntityBox({ table, innerRef }: { table: DataDictionaryEntity; innerRef: (el: HTMLDivElement | null) => void }) {
+  return (
+    <div ref={innerRef} style={{ width: BOX_WIDTH, overflow: "hidden", borderRadius: "6px", border: "1px solid var(--grayColor300)", background: "var(--bgColor10)", boxShadow: "0 2px 6px rgba(0,0,0,0.06)" }}>
+      <div className="flex items-center justify-between" style={{ padding: "7px 10px", borderBottom: "1px solid var(--grayColor200)" }}>
+        <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--grayColor900)" }}>
+          <span style={{ fontSize: "8px", fontWeight: 500, color: "var(--grayColor500)", marginRight: 4 }}>RECORD</span>
+          {table.name}
+        </span>
+        <span style={{ fontSize: "9px", color: "var(--grayColor500)" }}>{table.fields.length}</span>
+      </div>
+      <div style={{ padding: "4px 0" }}>
+        {table.fields.map((f, i) => (
+          <div key={i} className="flex items-center justify-between gap-2" style={{ padding: "2px 10px", fontSize: "9.5px" }}>
+            <span className="flex items-center gap-1 truncate" style={{ color: "var(--grayColor800)" }}>
+              {f.modifier && (
+                <span style={{ padding: "0 3px", borderRadius: 3, fontSize: "7.5px", fontWeight: 600, background: f.modifier === "PK" ? "var(--vw-color-amber-100)" : "var(--vw-color-blue-100)", color: f.modifier === "PK" ? "var(--vw-color-amber-700)" : "var(--vw-color-blue-700)" }}>{MOD_LABEL[f.modifier]}</span>
+              )}
+              {f.name}
+            </span>
+            <span className="shrink-0" style={{ fontSize: "8.5px", color: "var(--grayColor500)" }}>{f.type}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DiagramCanvas({ data, zoom, light, highlight }: { data: AppData; zoom: number; light?: boolean; highlight?: boolean }) {
   const model = data.createData.dataModel;
   const containerRef = useRef<HTMLDivElement>(null);
   const boxRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -137,7 +169,16 @@ function DiagramCanvas({ data, zoom }: { data: AppData; zoom: number }) {
     <div ref={containerRef} className="relative" style={{ transform: `scale(${zoom})`, transformOrigin: "top left", width: "max-content" }}>
       <svg className="pointer-events-none absolute left-0 top-0 overflow-visible">
         {lines.map((l) => (
-          <line key={l.key} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke="var(--vw-color-blue-500)" strokeWidth={1.5} strokeOpacity={0.55} />
+          <line
+            key={l.key}
+            x1={l.x1}
+            y1={l.y1}
+            x2={l.x2}
+            y2={l.y2}
+            stroke={light ? (highlight ? "var(--vw-color-blue-500)" : "var(--grayColor500)") : "var(--vw-color-blue-500)"}
+            strokeWidth={light && highlight ? 1.75 : 1.5}
+            strokeOpacity={light ? 0.8 : 0.55}
+          />
         ))}
       </svg>
       {lines.map((l) => (
@@ -148,12 +189,12 @@ function DiagramCanvas({ data, zoom }: { data: AppData; zoom: number }) {
             left: l.midX,
             top: l.midY,
             borderRadius: "var(--vw-radius-xs)",
-            border: "1px solid var(--vw-color-slate-700)",
-            background: "var(--vw-color-slate-900)",
+            border: light ? "1px solid var(--grayColor200)" : "1px solid var(--vw-color-slate-700)",
+            background: light ? "var(--bgColor10)" : "var(--vw-color-slate-900)",
             padding: "2px 6px",
             fontSize: "9px",
             fontWeight: 500,
-            color: "var(--vw-color-blue-300)",
+            color: light ? "var(--grayColor700)" : "var(--vw-color-blue-300)",
           }}
         >
           {l.label}
@@ -167,7 +208,7 @@ function DiagramCanvas({ data, zoom }: { data: AppData; zoom: number }) {
           const pos = model.positions[t.name] ?? { col: 0, row: 0 };
           return (
             <div key={t.name} style={{ gridColumn: pos.col + 1, gridRow: pos.row + 1 }}>
-              <EntityBox table={t} innerRef={(el) => (boxRefs.current[t.name] = el)} />
+              <EntityBox table={t} light={light} innerRef={(el) => (boxRefs.current[t.name] = el)} />
             </div>
           );
         })}

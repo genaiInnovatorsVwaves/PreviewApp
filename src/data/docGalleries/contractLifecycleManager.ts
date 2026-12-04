@@ -65,7 +65,7 @@ export const contractLifecycleManagerDocs: DocumentGalleryData = {
           title: "proposal-generation-service",
           level: 2,
           paragraphs: [
-            "Generates a `Proposal` (Reference ID format `PROP-YYYY-NNNNN`) from a selected template by invoking template-engine-service's merge-field resolver against counterparty-registry-service and the contract's own metadata. Proposals carry a `Stage` field (e.g. \"Sent to 3rd party\") and expose an AI-assisted rewrite affordance backed by synopsis-assistant-service, plus a rendered-document download endpoint.",
+            "Generates a `Proposal` (Reference ID format `PROP-YYYY-NNNNN`) from a selected template by invoking template-engine-service's merge-field resolver against counterparty-registry-service and the contract's own metadata. Proposals carry a `Stage` field (e.g. \"Sent to 3rd party\") and expose a Code Singularity-assisted rewrite affordance backed by synopsis-assistant-service, plus a rendered-document download endpoint.",
           ],
         },
         {

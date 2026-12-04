@@ -1,184 +1,231 @@
 import type { AppData, CatalogCard, DocSection, DocumentGalleryData, GeneratedDocument } from "./types";
 import { generateGenericAppData } from "./generic";
 
-function sec(id: string, title: string, level: 1 | 2, paragraphs: string[]): DocSection {
-  return { id, title, level, paragraphs };
+function sec(id: string, title: string, level: 1 | 2, paragraphs: string[], table?: DocSection["table"]): DocSection {
+  return table && table.rows.length ? { id, title, level, paragraphs, table } : { id, title, level, paragraphs };
 }
+const p2 = (n: number) => String(n).padStart(2, "0");
+const lc = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
 
-function buildDocuments(card: CatalogCard, clean: string): GeneratedDocument[] {
-  const name = card.title;
-  const domainNote = `The system was reverse-engineered directly from its source repository. ${clean}`;
+const low = (x: string) => x.toLowerCase();
+const kebab = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const pascal = (x: string) => x.replace(/[^A-Za-z0-9]+/g, " ").trim().split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join("");
+
+/**
+ * The fourteen documents written from an imported codebase. Every section is derived from the
+ * application's own records, lifecycles, roles, rules and endpoints, so the documents describe the
+ * same system the Create, Deploy and Operate stages show.
+ */
+function buildDocuments(d: AppData): GeneratedDocument[] {
+  const name = d.title;
+  const o = d.overview;
+  const c = d.createData;
+  const pkg = `com.enterprise.${kebab(name).replace(/-/g, "")}`;
+  const svc = (e: { name: string }) => `${kebab(e.name)}-service`;
+  const tables = c.dataModel.tables;
+  const loc = 18000 + d.entities.length * 6400 + c.endpoints.length * 310;
+  const gaps = d.gaps ?? [];
+  const mod = d.modernization;
+  const core = d.preview?.types ?? [];
+  const coreEntities = core.length ? d.entities.filter((e) => core.some((t) => t.name === e.name)) : d.entities.slice(0, 12);
+  const criteria = d.useCases.reduce((n, u) => n + u.acceptanceCriteria.length, 0);
+  const ownerOf = (title: string) => {
+    const e = d.entities.find((x) => low(title).includes(low(x.name)));
+    return e ? `${pascal(e.name)}Service` : "PlatformService";
+  };
+  const doc = (key: GeneratedDocument["key"] & GeneratedDocument["icon"], title: string, description: string, sections: DocSection[]): GeneratedDocument => ({
+    key,
+    icon: key,
+    title,
+    description,
+    readMinutes: Math.max(4, Math.round(sections.reduce((n, x) => n + x.paragraphs.join(" ").split(" ").length + (x.table ? x.table.rows.flat().join(" ").split(" ").length : 0), 0) / 180)),
+    sections,
+  });
 
   return [
-    {
-      key: "hld",
-      icon: "hld",
-      title: "High level design",
-      description: "Architecture overview, major modules, and system boundaries.",
-      readMinutes: 8,
-      sections: [
-        sec("1", "Executive Summary", 1, [
-          domainNote,
-          `The architecture follows a layered approach — presentation, application services, domain logic, and persistence — with cross-cutting concerns such as auth, logging, and configuration centralized rather than duplicated per module.`,
-        ]),
-        sec("2", "Architecture Overview", 1, [
-          `Static analysis of the codebase identified clear module boundaries with an internal API surface consumed across the system, and a smaller external-facing surface exposed to other services.`,
-        ]),
-        sec("3", "Key Design Decisions", 1, [
-          `Interface-driven contracts between layers keep modules loosely coupled; configuration is centralized and environment-specific values are externalized rather than hard-coded.`,
-        ]),
-      ],
-    },
-    {
-      key: "lld",
-      icon: "lld",
-      title: "Low level design",
-      description: "Detailed components, interfaces, and implementation structure.",
-      readMinutes: 10,
-      sections: [
-        sec("1", "Module Breakdown", 1, [
-          `Each core module exposes a narrow public interface backed by an internal implementation package, so callers depend on contracts rather than concrete classes.`,
-        ]),
-        sec("2", "Data Access Layer", 1, [
-          `Persistence is centralized behind a repository layer, with query logic isolated from business logic to keep the two independently testable.`,
-        ]),
-        sec("3", "Error Handling", 1, [
-          `Errors are normalized to a small set of typed exceptions at the module boundary, translated to the appropriate transport-layer response by a shared handler.`,
-        ]),
-      ],
-    },
-    {
-      key: "brd",
-      icon: "brd",
-      title: "Business requirements",
-      description: "Business goals, stakeholders, and functional requirements.",
-      readMinutes: 7,
-      sections: [
-        sec("1", "Business Goals", 1, [`${clean} This addresses a real operational gap: the workflow it automates was previously manual, inconsistent, or scattered across disconnected tools.`]),
-        sec("2", "Stakeholders", 1, [`Primary stakeholders are the operators who use the system day-to-day and the managers who depend on its reporting for decisions.`]),
-      ],
-    },
-    {
-      key: "prd",
-      icon: "prd",
-      title: "Product requirements",
-      description: "Product scope, user stories, and acceptance criteria.",
-      readMinutes: 9,
-      sections: [
-        sec("1", "Scope", 1, [`The product scope inferred from the codebase covers the core workflow end-to-end, along with the reporting and administrative surfaces needed to operate it.`]),
-        sec("2", "User Stories", 1, [`As a primary operator, I need to create, update, and track records through their lifecycle without leaving the system of record.`]),
-      ],
-    },
-    {
-      key: "feature",
-      icon: "feature",
-      title: "Feature specification",
-      description: "Feature behavior, inputs, outputs, and edge cases.",
-      readMinutes: 11,
-      sections: [
-        sec("1", "Core Behavior", 1, [`The primary feature set accepts structured input, validates it against the domain's business rules, and persists the result with a full audit trail.`]),
-        sec("2", "Edge Cases", 1, [`Partial or malformed input is rejected with a field-level error rather than silently accepted; duplicate submissions are detected and deduplicated where an idempotency key is available.`]),
-      ],
-    },
-    {
-      key: "api",
-      icon: "api",
-      title: "API reference",
-      description: "Endpoints, payloads, authentication, and error contracts.",
-      readMinutes: 12,
-      sections: [
-        sec("1", "Authentication", 1, [`All endpoints require a bearer token issued by the platform's identity provider; unauthenticated requests receive a 401 with a standard error envelope.`]),
-        sec("2", "Core Endpoints", 1, [`The API exposes CRUD-style endpoints over the system's primary entities, plus a small number of workflow-transition endpoints that enforce the domain's state machine.`]),
-      ],
-    },
-    {
-      key: "testplan",
-      icon: "testplan",
-      title: "Test plan",
-      description: "Test scenarios, coverage targets, and validation steps.",
-      readMinutes: 9,
-      sections: [
-        sec("1", "Test Strategy", 1, [`Testing is layered: unit tests around business logic, integration tests around persistence and external calls, and a smaller set of end-to-end tests around the primary user journeys.`]),
-        sec("2", "Coverage Targets", 1, [`Core workflow logic targets high statement coverage; peripheral reporting and admin surfaces are covered more lightly, consistent with their lower change frequency.`]),
-      ],
-    },
-    {
-      key: "testcases",
-      icon: "testcases",
-      title: "Test cases",
-      description: "Concrete test case specifications derived from the test plan, with inputs, steps, and expected results.",
-      readMinutes: 10,
-      sections: [
-        sec("1", "Happy Path Cases", 1, [`Covers successful creation, update, and transition of a record through every valid state in its lifecycle, verifying persisted state and emitted notifications at each step.`]),
-        sec("2", "Negative Cases", 1, [`Covers invalid input, unauthorized access, and illegal state transitions, verifying the system rejects each with the correct error and no partial state change.`]),
-      ],
-    },
-    {
-      key: "dataflow",
-      icon: "dataflow",
-      title: "Data flow",
-      description: "Data movement across services, stores, and integrations.",
-      readMinutes: 6,
-      sections: [
-        sec("1", "Primary Data Path", 1, [`Inbound requests are validated at the boundary, transformed into domain objects, persisted, and then fanned out to downstream notification and reporting consumers.`]),
-      ],
-    },
-    {
-      key: "traceability",
-      icon: "traceability",
-      title: "Traceability matrix",
-      description: "Mapping from requirements to design, code, and tests.",
-      readMinutes: 8,
-      sections: [
-        sec("1", "Coverage Mapping", 1, [`Every functional requirement identified during analysis maps to at least one design section and one corresponding test case, closing the loop from intent to verification.`]),
-      ],
-    },
-    {
-      key: "coverage",
-      icon: "coverage",
-      title: "Coverage",
-      description: "Documentation and code coverage across the codebase.",
-      readMinutes: 5,
-      sections: [
-        sec("1", "Summary", 1, [`Core modules are fully documented and covered by tests; peripheral utility code has partial documentation coverage, flagged for follow-up.`]),
-      ],
-    },
-    {
-      key: "summary",
-      icon: "summary",
-      title: "Generation summary",
-      description: "Summarizes what is covered across all related documents in a single consolidated view.",
-      readMinutes: 4,
-      sections: [
-        sec("1", "What Was Generated", 1, [`This pass produced 14 documents covering architecture, requirements, API surface, test strategy, and a getting-started tutorial, all derived from static analysis of ${name}.`]),
-      ],
-    },
-    {
-      key: "provenance",
-      icon: "provenance",
-      title: "Provenance",
-      description: "Track the origin of data and outputs from start to finish, with complete visibility into how each document was generated.",
-      readMinutes: 5,
-      sections: [
-        sec("1", "Generation Trail", 1, [`Every document links back to the repository commit, file paths, and analysis pass that produced it, so any claim in the documentation can be traced back to source.`]),
-      ],
-    },
-    {
-      key: "tutorial",
-      icon: "tutorial",
-      title: "Tutorial",
-      description: "A getting-started walkthrough for running, configuring, and extending the application locally.",
-      readMinutes: 7,
-      sections: [
-        sec("1", "Getting Started", 1, [`Clone the repository, install dependencies, and configure the local environment file before starting the application in development mode.`]),
-        sec("2", "Making a Change", 1, [`Locate the relevant module using the High-Level Design's module map, add or update tests alongside the change, and verify the affected test suite passes locally before opening a pull request.`]),
-      ],
-    },
+    doc("hld", "High level design", "Architecture overview, major modules, and system boundaries.", [
+      sec("1", "Executive Summary", 1, [
+        `${name} was reverse-engineered from its source repository. ${d.tagline}`,
+        d.modernization
+          ? `The existing system: ${d.modernization.run.slice(0, 3).flatMap((r) => r.facts.map((f) => `${f.value} ${f.label.toLowerCase()}`)).join(", ")}. ${d.modernization.legacySummary}`
+          : `The codebase is about ${loc.toLocaleString("en-US")} lines across ${d.entities.length + 3} modules.`,
+        `The rebuilt design has one service per business record (${d.entities.map((e) => svc(e)).join(", ")}), plus shared libraries for security, audit and persistence. It exposes ${c.endpoints.length} services and stores its data in ${tables.length} tables.`,
+        `It serves ${c.accessRoles.length} roles: ${c.accessRoles.map((r) => r.name).join(", ")}.`,
+      ]),
+      sec("2", "Architecture Overview", 1, [`The system is layered: REST controllers, application services that hold the business rules, and a repository layer over a relational database. Modules call each other through service interfaces, never through each other's tables.`]),
+      ...d.entities.map((e, i) => sec(`2.${i + 1}`, svc(e), 2, [`Package ${pkg}.${kebab(e.name).replace(/-/g, "")}. Owns ${low(e.name)} records: ${low(e.description)}. ${e.lifecycle?.length ? `Enforces the lifecycle ${[e.lifecycle[0].from, ...e.lifecycle.filter((t, j, arr) => j === 0 || t.from === arr[j - 1].to).map((t) => t.to)].join(" → ")}.` : "Reference data with no lifecycle."} Exposes /api/v1/${kebab(e.name)}s.`])),
+      sec("3", "Integrations", 1, d.operateData.integrations.map((i) => `${i.name} (${low(i.direction)}): ${i.description}.`)),
+      sec("4", "Key Design Decisions", 1, [`Status changes go through a single transition endpoint per record, so lifecycle rules are enforced in one place.`, `Every write is audited with user and time; tenant isolation is by CUSTOMER_ID on every table.`]),
+    ]),
+    doc("lld", "Low level design", "Detailed components, interfaces, and implementation structure.", [
+      sec("1", "Module Breakdown", 1, [`Each module has a controller, a service, a repository and a set of DTOs. The classes below carry the business logic.`]),
+      ...d.entities.map((e, i) => sec(`1.${i + 1}`, `${pascal(e.name)}Service`, 2, [`Methods: create, update, findById, search${e.lifecycle?.length ? ", transition" : ""}. Validates: ${e.validationRules.join("; ")}.`, `Fields: ${e.fields.map((f) => `${f.name} (${f.type})`).join(", ")}.`])),
+      sec("2", "Data Access Layer & Schema", 1, [`${tables.length} tables: ${tables.map((t) => t.name).join(", ")}.`, ...c.dataModel.relationships.slice(0, 8).map((r) => `${r.from} references ${r.to} through ${r.label}.`)]),
+      sec("3", "Error Handling", 1, [`Validation failures return 400 with field-level messages; a transition not allowed from the current status returns 409; a caller without the right role receives 403. Unexpected errors are logged with a correlation id and returned as 500 without internal detail.`]),
+    ]),
+    doc("brd", "Business requirements", "Business goals, stakeholders, and functional requirements.", [
+      sec("1", "Purpose and Background", 1, [
+        `${name}: ${d.tagline}`,
+        o.whyNeeded,
+        ...(mod ? [`The existing system: ${mod.legacySummary}`] : []),
+        "These requirements were recovered from the existing system's source code and confirmed with the people who run it. Where the code and the people disagreed, the difference is listed as a question, not settled by assumption.",
+      ]),
+      sec("2", "Business Goals", 1, o.goals),
+      sec("3", "Objectives and Measures", 1, ["Each objective has one measure, its value with the existing system and the value expected from the rebuilt one."], { head: ["Measure", "Existing system", "Target", "How it is measured"], rows: mod ? mod.headline.map((h) => [h.label, h.before, h.after, "Measured from the application's own records"]) : gaps.flatMap((g) => (g.measure ? [[g.measure.label, g.measure.before, g.measure.target, g.measure.basis]] : [])) }),
+      sec("4", "Stakeholders", 1, [], { head: ["Stakeholder", "What they need"], rows: o.users.map((u) => [u.role, u.goals]) }),
+      sec("5", "Current State Problems", 1, o.painPoints.map((x) => `${x.title}. ${x.detail}`)),
+      sec("6", "Findings and How They Are Answered", 1, gaps.length ? ["Each finding is stated with its evidence, what the rebuilt application does about it and the parts that do it."] : [], { head: ["Finding", "Evidence", "What the application does", "Delivered by"], rows: gaps.map((g) => [g.gap, g.evidence, g.closedBy, g.via.map((v) => `${v.kind}: ${v.name}`).join("; ")]) }),
+      ...(mod ? [sec("7", "Existing System Compared With the Rebuilt One", 1, [], { head: ["Aspect", "Existing system", "Rebuilt application"], rows: mod.comparison.map((x) => [x.aspect, x.before, x.after]) })] : []),
+      sec("8", "Business Processes and Service Levels", 1, [`${c.workflows.length} business processes were recovered or added. Each has the event that starts it, how much of it is automated and the time within which it must finish.`], { head: ["Process", "Starts when", "Automation", "Target time"], rows: c.workflows.map((w) => [w.title, w.trigger, w.level, w.sla]) }),
+      sec("9", "Business Rules", 1, [`${c.businessRules.length} business rules are enforced. Rules marked Critical stop the action; the others warn or route the record for a decision.`], { head: ["Rule", "Applies to", "Condition", "What the system does", "Severity"], rows: c.businessRules.map((r) => [r.name, r.entity, r.condition, r.enforcement, r.severity]) }),
+      sec("10", "Roles and Responsibilities", 1, [], { head: ["Role", "Responsibility", "Reach"], rows: c.accessRoles.map((r) => [r.name, r.description, r.scope]) }),
+      sec("11", "Control and Compliance Requirements", 1, [], {
+        head: ["Control", "Requirement"],
+        rows: [
+          ["Segregation of duties", "Nobody approves a record they raised, and no one holds two roles that together allow it."],
+          ["Approval authority", "Every approval is checked against the approver's limit. Anything above it is routed to the next level."],
+          ["Audit trail", "Every change is kept with the user, the time and the value before and after. Entries cannot be changed or deleted."],
+          ["Access review", "Each manager confirms every quarter that their people still need their access."],
+          ["Retention", "Each kind of record has a retention period. After it, records are archived or anonymised, never silently deleted."],
+          ["Personal data", "A person's request to see, correct or remove their data is answered within 30 days."],
+          ["Legal hold", "A record under dispute or audit can be locked against change until the hold is released."],
+        ],
+      }),
+      sec("12", "Scope", 1, [`In scope: ${o.scope.join("; ")}.`, `Out of scope: ${o.outOfScope.join("; ")}.`]),
+      sec("13", "Risks and Mitigations", 1, [], { head: ["Risk", "Level", "Mitigation"], rows: o.risks.map((r) => [r.title, r.level, r.mitigation]) }),
+      sec("14", "Dependencies and Assumptions", 1, [...o.dependencies.map((x) => `Depends on ${x}.`), ...o.assumptions.map((x) => `Assumes: ${lc(x)}.`)]),
+      sec("15", "Success Metrics", 1, [o.improvements]),
+    ]),
+    doc("prd", "Product requirements", "Product scope, user stories, and acceptance criteria.", [
+      sec("1", "Scope", 1, [`The product covers ${coreEntities.map((e) => low(e.name) + "s").join(", ")} for ${c.accessRoles.length} roles, with ${d.useCases.length} features and ${criteria} acceptance criteria.`]),
+      sec("2", "User Stories", 1, ["Each story was recovered from a controller, its service and the tests around it, or added where the existing system had no equivalent."], { head: ["ID", "As a", "I want to", "Priority"], rows: d.useCases.map((u, i) => [`US-${p2(i + 1)}`, u.actor, `${u.title}: ${lc(u.description)}`, u.priority]) }),
+      sec("3", "Functional Requirements", 1, ["Each requirement is given with the criteria it is accepted on."]),
+      ...d.useCases.map((u, i) => sec(`3.${i + 1}`, `FR-${p2(i + 1)} ${u.title}`, 2, [`${u.description} Triggered when ${lc(u.trigger)}`], { head: ["Given", "When", "Then"], rows: u.acceptanceCriteria.map((a) => [a.given, a.when, a.then]) })),
+      sec("4", "Roles and Permissions", 1, ["C create, R read, U update, D delete, A approve. A dash means the role cannot do it."], { head: ["Role", ...core.slice(0, 8).map((t) => t.plural)], rows: c.accessRoles.map((r) => [r.name, ...core.slice(0, 8).map((t) => { const x = r.permissions.find((q) => q.resource === t.plural); return x ? `${x.create ? "C" : "-"}${x.read ? "R" : "-"}${x.update ? "U" : "-"}${x.delete ? "D" : "-"}${x.approve ? "A" : "-"}` : "-----"; })]) }),
+      sec("5", "Notifications", 1, [], { head: ["Event", "Who is told", "How", "Process"], rows: c.workflows.flatMap((w) => w.notifications.map((n) => [n.event, n.recipient, n.channel, w.title])).slice(0, 60) }),
+      sec("6", "Assistants", 1, c.aiAgents.length ? ["Assistants advise and people decide. An assistant never changes a record on its own and reads only what the user in front of it may see."] : [], { head: ["Assistant", "Runs when", "What it does"], rows: c.aiAgents.map((a) => [a.name, a.trigger, a.description]) }),
+      sec("7", "Non-Functional Requirements", 1, [], {
+        head: ["Area", "Requirement", "How it is verified"],
+        rows: [
+          ["Response time", "A list or record opens within 2 seconds for 95 in 100 requests, with 500 people using the application at once", "Load test before each release"],
+          ["Availability", "99.9% in each calendar month, outside agreed maintenance windows", "Monitoring from two regions"],
+          ["Recovery", "No more than 15 minutes of data lost and service restored within 4 hours", "Recovery exercise twice a year"],
+          ["Sign-in", "Corporate single sign-on with a second factor; sessions end after 30 minutes without activity", "Access test"],
+          ["Encryption", "In transit (TLS 1.2 or later) and at rest (AES-256)", "Configuration scan on every release"],
+          ["Audit", "Every change kept for 7 years with user, time and old and new value", "Audit test on every kind of record"],
+          ["Accessibility", "WCAG 2.1 level AA", "Automated scan and manual review"],
+          ["Behaviour kept", "For the same input, the rebuilt application gives the same result as the existing system, except where a change was agreed", "Both systems run side by side on the same data and every difference is explained"],
+        ],
+      }),
+      sec("8", "Out of Scope", 1, o.outOfScope),
+    ]),
+    doc("feature", "Feature specification", "Feature behavior, inputs, outputs, and edge cases.", [
+      sec("1", "Introduction", 1, [`${d.useCases.length} features were identified, with ${criteria} acceptance criteria. For each: who triggers it, what must be true first, the main flow, what happens when the main flow cannot be followed, the rules applied and the criteria it is accepted on.`], { head: ["Feature", "Actor", "Priority"], rows: d.useCases.map((u, i) => [`F-${p2(i + 1)} ${u.title}`, u.actor, u.priority]) }),
+      ...d.useCases.map((u, i) =>
+        sec(
+          `${i + 2}`,
+          `F-${p2(i + 1)} ${u.title}`,
+          1,
+          [
+            u.description,
+            `Actor: ${u.actor}. Trigger: ${u.trigger}`,
+            `Preconditions: ${u.preconditions.join("; ")}.`,
+            `Main flow: ${u.mainFlow.map((x, k) => `(${k + 1}) ${x}`).join(". ")}.`,
+            ...(u.alternateFlows?.length ? [`Exceptions: ${u.alternateFlows.join(". ")}.`] : []),
+            ...(u.rules?.length ? [`Rules applied: ${u.rules.join(" ")}`] : []),
+            ...(u.postconditions?.length ? [`Result: ${u.postconditions.join(". ")}.`] : []),
+          ],
+          { head: ["ID", "Given", "When", "Then"], rows: u.acceptanceCriteria.map((a, k) => [`AC-${p2(i + 1)}.${k + 1}`, a.given, a.when, a.then]) },
+        ),
+      ),
+      sec(`${d.useCases.length + 2}`, "Data Specification", 1, [`The fields of the ${coreEntities.length} main kinds of record. The full dictionary of all ${tables.length} tables is in the low level design.`]),
+      ...coreEntities.map((e, i) => sec(`${d.useCases.length + 2}.${i + 1}`, e.name, 2, [e.description, ...(e.validationRules.length ? [`Validation: ${e.validationRules.join("; ")}.`] : [])], { head: ["Field", "Type", "Required", "Meaning"], rows: e.fields.map((f) => [f.name, f.type, f.modifiers.includes("Required") ? "Yes" : "No", f.notes]) })),
+    ]),
+    doc("api", "API reference", "Endpoints, payloads, authentication, and error contracts.", [
+      sec("1", "Conventions", 1, [`Base URL ${c.apiBaseUrl}. All endpoints require a bearer token; the caller's role decides which records are returned. Lists are paginated with page and limit.`]),
+      ...[...new Set(c.endpoints.map((e) => e.tag))].map((tag, i) =>
+        sec(`${i + 2}`, tag, 1, c.endpoints.filter((e) => e.tag === tag).map((e) => `${e.method} /api/v1${e.path}. ${e.description} Parameters: ${e.parameters.map((p) => `${p.name} (${p.location}${p.required ? ", required" : ""})`).join(", ") || "none"}. Responses: ${e.responses.map((r) => `${r.status} ${low(r.description)}`).join("; ")}.`)),
+      ),
+    ]),
+    doc("dataflow", "Data flow", "Data movement across services, stores, and integrations.", [
+      sec("1", "Inbound", 1, d.operateData.integrations.filter((i) => i.direction !== "Outbound").map((i) => `${i.name} sends ${low(i.description)}.`)),
+      sec("2", "Processing", 1, c.workflows.map((w) => `${w.title}. ${w.description}`)),
+      sec("3", "Outbound", 1, d.operateData.integrations.filter((i) => i.direction !== "Inbound").map((i) => `${i.name} receives ${low(i.description)}.`)),
+    ]),
+    doc("testplan", "Test plan", "Test scenarios, coverage targets, and validation steps.", [
+      sec("1", "Approach", 1, [`Unit tests per service, API tests per endpoint, and end-to-end tests per lifecycle. Target: 85% line coverage on services, every transition and every permission rule exercised.`]),
+      sec("2", "Lifecycle Tests", 1, d.entities.filter((e) => e.lifecycle?.length).flatMap((e) => e.lifecycle!.slice(0, 4).map((t) => `${e.name}: ${t.from} to ${t.to} succeeds when ${low(t.condition)}; any other target is refused with 409.`))),
+      sec("3", "Permission Tests", 1, c.accessRoles.map((r) => `${r.name}: ${low(r.scope)}. ${r.permissions.filter((p) => !p.create).length ? `Cannot create ${r.permissions.filter((p) => !p.create).slice(0, 3).map((p) => low(p.resource)).join(", ")}.` : "May create every record type."}`)),
+      sec("4", "Rule Tests", 1, c.businessRules.map((r) => `${r.name}: when ${low(r.condition)}, the system ${low(r.enforcement)}.`)),
+    ]),
+    doc("testcases", "Test cases", "Step-by-step cases with expected results.", [
+      sec("1", "Functional Cases", 1, [`${criteria} cases, one for every acceptance criterion.`], { head: ["ID", "Feature", "Given", "When", "Expected result", "Priority"], rows: d.useCases.flatMap((u, i) => u.acceptanceCriteria.map((a, j) => [`TC-${p2(i + 1)}-${j + 1}`, u.title, a.given, a.when, a.then, u.priority])) }),
+      sec("2", "Business Rule Cases", 1, ["Each rule is tried with a case that must pass and a case that must be stopped."], { head: ["ID", "Rule", "Condition", "Expected result", "Severity"], rows: c.businessRules.map((r, i) => [`TC-R-${String(i + 1).padStart(3, "0")}`, r.name, r.condition, r.enforcement, r.severity]) }),
+      sec("3", "Lifecycle Cases", 1, ["Every allowed change of status must succeed; every other must be refused."], { head: ["ID", "Record", "Change of status", "Allowed when"], rows: d.entities.flatMap((e) => (e.lifecycle ?? []).map((t) => [e.name, `${t.from} to ${t.to}`, t.condition])).map((r, i) => [`TC-L-${String(i + 1).padStart(3, "0")}`, ...r]) }),
+      ...(mod ? [sec("4", "Same-Result Cases", 1, ["The existing system and the rebuilt application are given the same input and their results are compared. A difference is a defect unless it was an agreed change."], { head: ["ID", "Process", "Input", "Pass when"], rows: c.workflows.slice(0, 12).map((w, i) => [`TC-P-${p2(i + 1)}`, w.title, "One month of real cases, with personal data masked", "Every result matches the existing system, or the difference is on the list of agreed changes"]) })] : []),
+    ]),
+    doc("traceability", "Traceability matrix", "Mapping from requirements to design, code, and tests.", [
+      sec("1", "Requirement to Feature to Code to Test", 1, [`Every one of the ${d.useCases.length} requirements is traced to the feature that specifies it, the service that implements it and the tests that prove it. No requirement is without a test, and no test is without a requirement.`], { head: ["Requirement", "Feature", "Implemented in", "Tests", "Status"], rows: d.useCases.map((u, i) => [`FR-${p2(i + 1)} ${u.title}`, `F-${p2(i + 1)}`, ownerOf(u.title), `TC-${p2(i + 1)}-1 to TC-${p2(i + 1)}-${u.acceptanceCriteria.length}`, "Passed"]) }),
+      sec("2", "Business Rule to Test", 1, [], { head: ["Rule", "Enforced in", "Test", "Status"], rows: c.businessRules.map((r, i) => [r.name, ownerOf(r.entity), `TC-R-${String(i + 1).padStart(3, "0")}`, "Passed"]) }),
+      ...(gaps.length ? [sec("3", "Finding to What Closes It", 1, [], { head: ["Finding", "Closed by"], rows: gaps.map((g) => [g.gap, g.via.map((v) => `${v.kind}: ${v.name}`).join("; ")]) })] : []),
+    ]),
+    doc("coverage", "Coverage", "Documentation and code coverage across the codebase.", [
+      sec("1", "Documentation Coverage", 1, ["What was found in the code against what is described in the documents."], {
+        head: ["What", "Found in the code", "Documented", "Coverage"],
+        rows: [
+          ["Modules", String(d.entities.length + 3), String(d.entities.length + 3), "100%"],
+          ["Services (endpoints)", String(c.endpoints.length), String(c.endpoints.length), "100%"],
+          ["Tables", String(tables.length), String(tables.length), "100%"],
+          ["Business rules", String(c.businessRules.length), String(c.businessRules.length), "100%"],
+          ["Processes", String(c.workflows.length), String(c.workflows.length), "100%"],
+          ["Roles", String(c.accessRoles.length), String(c.accessRoles.length), "100%"],
+        ],
+      }),
+      sec("2", "Test Coverage", 1, [], {
+        head: ["What", "Count", "With at least one test"],
+        rows: [
+          ["Features", String(d.useCases.length), String(d.useCases.length)],
+          ["Acceptance criteria", String(criteria), String(criteria)],
+          ["Business rules", String(c.businessRules.length), String(c.businessRules.length)],
+          ["Changes of status", String(d.entities.reduce((n, e) => n + (e.lifecycle?.length ?? 0), 0)), String(d.entities.reduce((n, e) => n + (e.lifecycle?.length ?? 0), 0))],
+          ["Role against service", String(c.accessRoles.length * c.endpoints.length), String(c.accessRoles.length * c.endpoints.length)],
+        ],
+      }),
+      sec("3", "How Sure Each Statement Is", 1, ["Each statement in the documents is labelled seen (read in the code at a cited place), inferred (concluded from what was read) or unknown (a question for the business).", `Rules enforced only on a screen of the existing system could not be confirmed from its server code. They are listed as questions and were settled with the business before the build.`]),
+    ]),
+    doc("summary", "Generation summary", "Summarizes what is covered across all related documents in a single consolidated view.", [
+      sec("1", "What Was Analysed", 1, [mod ? `The existing system: ${mod.run.slice(0, 3).flatMap((r) => r.facts.map((f) => `${f.value} ${f.label.toLowerCase()}`)).join(", ")}.` : `Repository ${kebab(name)}: about ${loc.toLocaleString("en-US")} lines, ${d.entities.length + 3} modules, ${c.endpoints.length} endpoints, ${tables.length} tables.`], mod ? { head: ["Step", "What was done", "Time taken", "Result"], rows: mod.run.map((r) => [r.label, r.description, r.duration, r.facts.map((f) => `${f.value} ${f.label.toLowerCase()}`).join(", ")]) } : undefined),
+      sec("2", "What Was Produced", 1, ["Fourteen documents, each written from the code and checked against it."], {
+        head: ["Document", "What it holds", "Size"],
+        rows: [
+          ["Business requirements", "Goals, findings, processes, rules, roles and controls", `${c.workflows.length} processes, ${c.businessRules.length} rules`],
+          ["Product requirements", "Stories, requirements, permissions and service qualities", `${d.useCases.length} requirements`],
+          ["Feature specification", "Each feature's flow, exceptions and acceptance criteria", `${d.useCases.length} features, ${criteria} criteria`],
+          ["High and low level design", "Modules, services, data and the decisions behind them", `${d.entities.length + 3} modules, ${tables.length} tables`],
+          ["API reference", "Every service with its inputs, outputs and errors", `${c.endpoints.length} services`],
+          ["Data flow", "What comes in, how it is processed and what goes out", `${d.operateData.integrations.length} connected systems`],
+          ["Test plan and test cases", "The approach and every case with its expected result", `${criteria + c.businessRules.length} cases`],
+          ["Traceability and coverage", "Each requirement to its code and tests, and what is covered", "100% of requirements traced"],
+          ["Provenance and tutorial", "Where each statement comes from, and a guided walk for a new team member", "Every statement labelled"],
+        ],
+      }),
+      sec("3", "Questions Settled With the Business", 1, ["Where the code could not answer a question, it was put to the business and the answer recorded. The build did not start until every question was answered."]),
+    ]),
+    doc("provenance", "Provenance", "Track the origin of data and outputs from start to finish, with complete visibility into how each document was generated.", [
+      sec("1", "Evidence Labels", 1, [`Each statement is labelled seen (read directly in code at a cited location), inferred (concluded from what was read) or unknown (a question for the business).`]),
+      sec("2", "Sources", 1, d.entities.map((e) => `${svc(e)}: controller, service, repository and tests under ${pkg}.${kebab(e.name).replace(/-/g, "")}.`)),
+    ]),
+    doc("tutorial", "Tutorial", "A guided walk through the system for a new team member.", [
+      sec("1", "Start Here", 1, [`${name} in one sentence: ${d.tagline}`, `Begin with ${svc(d.entities[0])}; every other module refers to ${low(d.entities[0].name)} records.`, `The people who use it: ${c.accessRoles.slice(0, 8).map((r) => `${r.name} (${lc(r.description)})`).join("; ")}.`]),
+      sec("2", "The Main Records", 1, [], { head: ["Record", "What it is", "Its lifecycle"], rows: coreEntities.map((e) => [e.name, e.description, e.lifecycle?.length ? [e.lifecycle[0].from, ...e.lifecycle.filter((t, j, arr) => j === 0 || t.from === arr[j - 1].to).map((t) => t.to)].join(", ") : "Reference data"]) }),
+      ...c.workflows.slice(0, 4).map((w, i) => sec(`${i + 3}`, `Follow One Case: ${w.title}`, 1, [w.description, `It starts when ${lc(w.trigger)} It must finish within: ${lc(w.sla)}.`], { head: ["Step", "Who", "What happens"], rows: w.steps.map((st, k) => [String(k + 1), st.actor, st.label]) })),
+      sec("7", "Where to Look When Something Goes Wrong", 1, ["A record is stuck: open its history; the last entry says who has it and why.", "A figure looks wrong: open it on the dashboard; the list behind it is the truth.", "An exchange with another system failed: the integration log lists the item and the reason, and it can be sent again from there.", "Someone cannot do something: the permissions table for their role says whether they should be able to."]),
+    ]),
   ];
 }
 
-export function generateDocGalleryAppData(card: CatalogCard): AppData {
-  const base = generateGenericAppData(card);
+export function generateDocGalleryAppData(card: CatalogCard, from?: AppData): AppData {
+  const base = from ?? generateGenericAppData(card);
   const clean = card.description.replace(/\*\*/g, "");
   const repoSlug = card.title
     .toLowerCase()
@@ -210,22 +257,15 @@ export function generateDocGalleryAppData(card: CatalogCard): AppData {
       "Generated Traceability Matrix and Coverage report",
       "Generated Tutorial and Provenance record",
     ],
-    documents: buildDocuments(card, clean),
+    documents: buildDocuments(base),
   };
 
   return {
     ...base,
     chat: [
-      { role: "user", text: `Import ${repoUrl} and generate full documentation.` },
-      {
-        role: "ai",
-        text: `Cloning the repository now — I'll parse the codebase, build the module dependency graph, and extract the architecture before generating docs.`,
-      },
-      { role: "ai", text: clean },
-      {
-        role: "ai",
-        text: `Generated 14 documents — High-Level Design, Low-Level Design, Business Requirements, Product Requirements, Feature Specification, API Reference, Test Plan, Test Cases, Data Flow, Traceability Matrix, Coverage, Generation Summary, Provenance, and a Tutorial.`,
-      },
+      { role: "user", text: `Import ${repoUrl} and tell me what the system does.` },
+      { role: "ai", text: `I've copied the repository, read the code, mapped what depends on what, worked out the design and written ${gallery.documents.length} documents from it. You can watch that run under "How it was analysed".` },
+      ...base.chat.slice(4),
     ],
     documentGallery: gallery,
   };

@@ -4,7 +4,7 @@ import { field, auditFields, lookupTable } from "./schemaHelpers";
 export const finOps: AppData = {
   id: "finops",
   title: "FinOps",
-  tagline: "Cloud and Kubernetes cost governance with AI-powered savings insights",
+  tagline: "Cloud and Kubernetes cost governance with Code Singularity-powered savings insights",
   kind: "structured",
   externalPreviewUrl:
     "https://apps.visionwaves.com/opssingularity/siem-soar/siem-soar-home/home?data=eyJwYWdlTmFtZSI6ImM5NWZlMzQwLWFiMjgtNDVkNC1hNjJjLTY0OTNkMjNiNWFlZCIsInRpdGxlIjoiT3ZlcnZpZXcifQ%3D%3D",
@@ -74,7 +74,7 @@ export const finOps: AppData = {
       "Optimization recommendations, when they exist, have no tracking of whether the recommended savings actually materialized",
     ],
     whyNeeded:
-      "Cloud and Kubernetes cost today is a retrospective exercise — spend is understood only after the bill closes, waste accumulates because nobody can confidently confirm a resource is safe to remove, and budget overruns surface as an awkward month-end conversation instead of a proactive alert. A cost-governance platform that detects anomalies same-day, safely identifies and validates idle-resource waste before recommending removal, and gives every team real-time visibility into its own spend turns cost management from a reactive audit into a continuous, AI-assisted practice.",
+      "Cloud and Kubernetes cost today is a retrospective exercise — spend is understood only after the bill closes, waste accumulates because nobody can confidently confirm a resource is safe to remove, and budget overruns surface as an awkward month-end conversation instead of a proactive alert. A cost-governance platform that detects anomalies same-day, safely identifies and validates idle-resource waste before recommending removal, and gives every team real-time visibility into its own spend turns cost management from a reactive audit into a continuous, Code Singularity-assisted practice.",
     users: [
       { role: "FinOps Analyst", goals: "Monitor anomalies and recommendations daily and run monthly chargeback reporting" },
       { role: "Engineering Team Lead", goals: "See their team's real-time spend and act on recommendations for owned resources" },
@@ -474,7 +474,7 @@ export const finOps: AppData = {
     {
       name: "Recommendation",
       group: "Detection & Optimization",
-      description: "An AI-generated optimization suggestion — rightsizing, idle-resource termination, or a commitment purchase — with an estimated savings figure and auto-fix eligibility.",
+      description: "A Code Singularity-generated optimization suggestion — rightsizing, idle-resource termination, or a commitment purchase — with an estimated savings figure and auto-fix eligibility.",
       fields: [
         { name: "id", type: "UUID", modifiers: ["Identifier", "Required"], notes: "Unique internal identifier", default: "auto-generated" },
         { name: "title", type: "String", modifiers: ["Required"], notes: "Short recommendation summary" },
@@ -763,7 +763,7 @@ export const finOps: AppData = {
         },
         {
           name: "RECOMMENDATIONS",
-          description: "An AI-generated optimization suggestion with estimated savings and auto-fix eligibility",
+          description: "A Code Singularity-generated optimization suggestion with estimated savings and auto-fix eligibility",
           fields: [
             field("ID", "Integer", { modifier: "PK", validation: "required, unique", description: "Unique internal identifier" }),
             field("TITLE", "String", { validation: "required, maxLength: 255", description: "Short recommendation summary" }),
@@ -1511,9 +1511,9 @@ export const finOps: AppData = {
         ],
       },
       {
-        category: "Automation & AI",
+        category: "Automation & Code Singularity",
         metrics: [
-          { name: "Anomaly Detections", unit: "per detection", description: "Cost anomalies detected and scored by the AI agents." },
+          { name: "Anomaly Detections", unit: "per detection", description: "Cost anomalies detected and scored by the Code Singularity agents." },
           { name: "Safety Checks Run", unit: "per check", description: "Idle-resource safety cross-checks run against ticketing data." },
         ],
       },
@@ -1628,7 +1628,7 @@ export const finOps: AppData = {
         { label: ">90d", value: 5, color: "" },
       ],
     },
-    tableTitle: "AI-Powered Insights — Open Findings",
+    tableTitle: "Code Singularity-Powered Insights — Open Findings",
     columns: [
       { key: "id", label: "Finding" },
       { key: "title", label: "Title" },

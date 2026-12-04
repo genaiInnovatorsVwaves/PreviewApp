@@ -279,7 +279,7 @@ export const talentAssistant: AppData = {
     },
     {
       title: "Escalate to HR Business Partner",
-      actor: "System (AI)",
+      actor: "System (Code Singularity)",
       description: "Hand off a low-confidence or sensitive query to a human with full context.",
       priority: "High",
       trigger: "The assistant cannot confidently answer a query, or the topic is flagged as sensitive.",
@@ -1006,9 +1006,9 @@ export const talentAssistant: AppData = {
         ],
       },
       {
-        category: "Automation & AI",
+        category: "Automation & Code Singularity",
         metrics: [
-          { name: "AI Responses", unit: "per response", description: "AI-generated responses delivered to employees or managers." },
+          { name: "Code Singularity Responses", unit: "per response", description: "Code Singularity-generated responses delivered to employees or managers." },
           { name: "Intent Classifications", unit: "per classification", description: "Messages routed through the intent classification agent." },
         ],
       },

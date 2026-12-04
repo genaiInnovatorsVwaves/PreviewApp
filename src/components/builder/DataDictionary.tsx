@@ -30,7 +30,7 @@ export function DataDictionary({ data }: { data: AppData }) {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search tables..."
+          placeholder="Search records"
           className="nst-input"
           style={{ maxWidth: "20rem" }}
         />
@@ -53,23 +53,23 @@ export function DataDictionary({ data }: { data: AppData }) {
               <table className="nst-table">
                 <thead>
                   <tr>
-                    <th>Field Name</th>
+                    <th>Field</th>
                     <th>Type</th>
-                    <th>Validation</th>
-                    <th>Analytics</th>
+                    <th>Rules</th>
+                    <th>Reporting</th>
                     <th>Description</th>
                   </tr>
                 </thead>
                 <tbody>
                   {t.fields.map((f, i) => (
                     <tr key={i}>
-                      <td className="nst-table-td--primary whitespace-nowrap font-mono">
+                      <td className="nst-table-td--primary whitespace-nowrap">
                         {f.modifier && (
                           <span
                             className={cn("vw-chip is-strong mr-1.5", f.modifier === "PK" ? "vw-chip--warning" : f.modifier === "FK" ? "vw-chip--info" : "vw-chip--purple")}
                             style={{ fontSize: "10px", padding: "1px 5px" }}
                           >
-                            {f.modifier}
+                            {{ PK: "Key", FK: "Link", UK: "Unique" }[f.modifier]}
                           </span>
                         )}
                         {f.name}

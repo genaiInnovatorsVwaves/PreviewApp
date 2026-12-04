@@ -10,7 +10,29 @@ import { finOps } from "./finops";
 import { constructOs } from "./constructOs";
 import { oilGas } from "./oilGas";
 import { ecommerceBackendApp } from "./ecommerceBackendApp";
-import { generateGenericAppData } from "./generic";
+import { generateGenericAppData, generateAppDataFromCrud } from "./generic";
+import { getCrudApp } from "./crudApps";
+import { plainDeep, humanize } from "../lib/plain";
+import { expandBlueprint } from "./blueprints/expand";
+import { procurementCard, procurement, fieldServiceCard, fieldService } from "./showcase/innovate";
+import { billingCard, billing, billingModernization, bankingCard, banking, bankingModernization } from "./showcase/modernize";
+import type { CatalogCard, ModernizationInfo } from "./types";
+import type { Blueprint } from "./blueprints/blueprint";
+import { extend, procurementExtra, fieldServiceExtra, billingExtra, bankingExtra } from "./showcase/extended";
+
+/** A modernized system: its rebuilt application, the documents written from the old code, and the before/after. */
+function modernized(card: CatalogCard, bp: Blueprint, modernization: ModernizationInfo): AppData {
+  const app = { ...expandBlueprint(card, bp), modernization };
+  return { ...generateDocGalleryAppData(card, app), chat: app.chat };
+}
+
+// Hand-written showcase applications.
+const showcase: Record<string, () => AppData> = {
+  [procurementCard.id]: () => expandBlueprint(procurementCard, extend(procurement, procurementExtra)),
+  [fieldServiceCard.id]: () => expandBlueprint(fieldServiceCard, extend(fieldService, fieldServiceExtra)),
+  [billingCard.id]: () => modernized(billingCard, extend(billing, billingExtra), billingModernization),
+  [bankingCard.id]: () => modernized(bankingCard, extend(banking, bankingExtra), bankingModernization),
+};
 import { generateDocGalleryAppData } from "./genericDocGallery";
 import { billingRatingEngineDocs } from "./docGalleries/billingRatingEngine";
 import { ossInventoryServiceDocs } from "./docGalleries/ossInventoryService";
@@ -53,7 +75,58 @@ const bespokeExternalPreviewUrls: Record<string, string> = {
   "contract-lifecycle-manager": "https://apps.visionwaves.com/enterprisesingularity/pb-router/router?data=eyJkYXRhIjoicGItYWdyLWRhcyJ9",
 };
 
+// Code-style names (WORK_ORDERS, created_at) are rewritten as plain words before any screen sees
+// the data. Addresses and identifiers that must stay exact are left alone.
+const KEEP_EXACT = new Set(["id", "apiBaseUrl", "externalPreviewUrl", "repoUrl", "email", "domain", "path", "preview", "modernization"]);
+const cache = new Map<string, AppData | undefined>();
+
 export function getAppData(id: string): AppData | undefined {
+  if (!cache.has(id)) {
+    const raw = buildAppData(id);
+    cache.set(id, raw ? polish(plainDeep(raw, KEEP_EXACT)) : undefined);
+  }
+  return cache.get(id);
+}
+
+/** "required, maxLength: 255" → "Required, up to 255 characters". */
+function plainRule(v: string): string {
+  const out = v
+    .replace(/maxLength:\s*(\d+)/gi, "up to $1 characters")
+    .replace(/minLength:\s*(\d+)/gi, "at least $1 characters")
+    .replace(/\bmin:\s*(-?[\d.]+)/gi, "$1 or more")
+    .replace(/\bmax:\s*(-?[\d.]+)/gi, "$1 or less")
+    .replace(/scale:\s*(\d+)/gi, "$1 decimal places")
+    .replace(/range:\s*(\d+)-(\d+)/gi, "between $1 and $2")
+    .replace(/default:\s*false/gi, "off by default")
+    .replace(/default:\s*true/gi, "on by default")
+    .replace(/default:\s*/gi, "defaults to ")
+    .replace(/FK\s*→\s*/g, "links to ")
+    .replace(/ON DELETE SET NULL/gi, "cleared if the linked record is removed")
+    .replace(/ON DELETE CASCADE/gi, "removed with the linked record")
+    .replace(/^none$/i, "No restriction");
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/** Names of tables, fields and agent inputs become words; rules become sentences. */
+function polish(d: AppData): AppData {
+  const dm = d.createData.dataModel;
+  return {
+    ...d,
+    entities: d.entities.map((e) => ({ ...e, fields: e.fields.map((f) => ({ ...f, name: humanize(f.name) })) })),
+    createData: {
+      ...d.createData,
+      dataModel: {
+        tables: dm.tables.map((t) => ({ ...t, name: humanize(t.name), fields: t.fields.map((f) => ({ ...f, name: humanize(f.name), validation: plainRule(f.validation), analytics: f.analytics ? humanize(f.analytics) : f.analytics })) })),
+        positions: Object.fromEntries(Object.entries(dm.positions).map(([k, v]) => [humanize(k), v])),
+        relationships: dm.relationships.map((r) => ({ from: humanize(r.from), to: humanize(r.to), label: humanize(r.label) })),
+      },
+      aiAgents: d.createData.aiAgents.map((a) => ({ ...a, inputs: a.inputs.map((x) => ({ ...x, name: humanize(x.name) })), outputs: a.outputs.map((x) => ({ ...x, name: humanize(x.name) })) })),
+    },
+  };
+}
+
+function buildAppData(id: string): AppData | undefined {
+  if (showcase[id]) return showcase[id]();
   if (flagship[id]) return flagship[id];
   const card = catalog.find((c) => c.id === id);
   if (!card) return undefined;
@@ -61,7 +134,9 @@ export function getAppData(id: string): AppData | undefined {
   const isDocGalleryOnly = !!card.platforms?.length && card.platforms.every((p) => p.endsWith("m"));
   if (!isDocGalleryOnly) return generateGenericAppData(card);
 
-  const data = generateDocGalleryAppData(card);
+  // Where the existing system's own records are known, build every stage from them.
+  const crud = getCrudApp(id);
+  const data = generateDocGalleryAppData(card, crud ? generateAppDataFromCrud(card, crud) : undefined);
   const bespoke = bespokeDocGalleries[id];
   const externalPreviewUrl = bespokeExternalPreviewUrls[id];
   if (!bespoke) return externalPreviewUrl ? { ...data, externalPreviewUrl } : data;
@@ -70,18 +145,6 @@ export function getAppData(id: string): AppData | undefined {
     ...data,
     documentGallery: bespoke,
     externalPreviewUrl: externalPreviewUrl ?? data.externalPreviewUrl,
-    chat: [
-      { role: "user", text: `Import ${bespoke.repoUrl} and generate full documentation.` },
-      {
-        role: "ai",
-        text: `Cloning the repository now — I'll parse the codebase, build the module dependency graph, and extract the architecture before generating docs.`,
-      },
-      { role: "ai", text: card.description.replace(/\*\*/g, "") },
-      {
-        role: "ai",
-        text: `Generated 14 documents — High-Level Design, Low-Level Design, Business Requirements, Product Requirements, Feature Specification, API Reference, Test Plan, Test Cases, Data Flow, Traceability Matrix, Coverage, Generation Summary, Provenance, and a Tutorial.`,
-      },
-    ],
   };
 }
 

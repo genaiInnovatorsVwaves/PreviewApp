@@ -1297,7 +1297,7 @@ export const ecommerceBackendApp: AppData = {
         ],
       },
       {
-        category: "Automation & AI",
+        category: "Automation & Code Singularity",
         metrics: [
           { name: "Fraud Risk Scores", unit: "per order", description: "Fraud risk scoring generated at checkout." },
           { name: "Recommendation Requests", unit: "per 1,000 requests", description: "Product recommendation generations." },

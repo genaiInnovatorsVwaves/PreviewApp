@@ -40,7 +40,7 @@ const CREATE_TABS = [
   { key: "data-model", label: "Data Model" },
   { key: "workflows", label: "Workflows" },
   { key: "apis", label: "APIs" },
-  { key: "ai-agent", label: "AI Agent" },
+  { key: "ai-agent", label: "Code Singularity Agent" },
   { key: "access", label: "Access" },
   { key: "business-rules", label: "Business Rules" },
 ];

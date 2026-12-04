@@ -4,7 +4,7 @@ import { field, auditFields, lookupTable } from "./schemaHelpers";
 export const devSecOps: AppData = {
   id: "devsecops",
   title: "DevSecOps",
-  tagline: "Kubernetes-native delivery, security, and release-gate governance — DORA metrics, reachable-finding gates, and AI-assisted remediation on one dashboard",
+  tagline: "Kubernetes-native delivery, security, and release-gate governance — DORA metrics, reachable-finding gates, and Code Singularity-assisted remediation on one dashboard",
   kind: "structured",
   externalPreviewUrl: "https://apps.visionwaves.com/opssingularity/pb-router/router/dash?data=eyJkYXRhIjoicGItY29wLTBkZCJ9",
   chat: [
@@ -274,7 +274,7 @@ export const devSecOps: AppData = {
       preconditions: ["The finding has a confirmed reachability status", "The owning service is identified"],
       mainFlow: [
         "System notifies the Service Owner and Security Engineer of the finding and its SLA",
-        "Security Engineer reviews the AI-generated fix recommendation",
+        "Security Engineer reviews Code Singularity-generated fix recommendation",
         "Service Owner opens a remediation pull request, or Security Engineer documents a risk acceptance",
         "Finding status is updated to Remediated or Accepted Risk with justification recorded",
       ],
@@ -581,7 +581,7 @@ export const devSecOps: AppData = {
       typicalWorkflow: [
         "Reviews platform-wide pipeline health each morning",
         "Investigates pipeline infrastructure issues affecting multiple services",
-        "Reviews AI-flagged deployment anomalies for infrastructure root causes",
+        "Reviews Code Singularity-flagged deployment anomalies for infrastructure root causes",
       ],
     },
     {
@@ -598,7 +598,7 @@ export const devSecOps: AppData = {
       successMetrics: ["Zero known-critical-reachable-vulnerability services in production", "100% of Critical Reachable findings remediated or risk-accepted within SLA", "Every risk acceptance fully justified and audited"],
       typicalWorkflow: [
         "Reviews newly detected findings each morning, prioritized by reachability and severity",
-        "Reviews AI-generated fix recommendations and routes to Service Owners",
+        "Reviews Code Singularity-generated fix recommendations and routes to Service Owners",
         "Documents risk acceptances with justification when remediation isn't immediately feasible",
       ],
     },
@@ -628,7 +628,7 @@ export const devSecOps: AppData = {
       quote: "I want to open one page and know: is my service clean, is it deployed, and did that deploy actually hold?",
       experienceLevel: "6 years as a service-owning backend engineer",
       accessLevel: "Service-scoped — full access to assigned service's pipelines, deployments, and findings",
-      goals: ["See my service's findings, deploy status, and closure verdict in one place", "Remediate findings quickly with AI-assisted fix recommendations", "Understand exactly why a gate evaluation blocked, not just that it did"],
+      goals: ["See my service's findings, deploy status, and closure verdict in one place", "Remediate findings quickly with Code Singularity-assisted fix recommendations", "Understand exactly why a gate evaluation blocked, not just that it did"],
       painPoints: ["Findings, deploy status, and closure verification live in different tools", "Fix recommendations require manual research per CVE", "Gate-blocked deploys don't clearly explain what's blocking them"],
       toolsToday: ["CI/CD dashboard", "Security scanner UI (separate login)", "Team Slack channel for deploy status"],
       successMetrics: ["Zero surprise gate blocks — the reason is always immediately clear", "Findings remediated within SLA without manual CVE research", "Every production deploy reaches a Verified closure verdict"],
@@ -1287,8 +1287,8 @@ export const devSecOps: AppData = {
         ],
       },
       {
-        method: "GET", path: "/findings/{id}/fix-recommendation", summary: "Get AI fix recommendation", tag: "Findings",
-        description: "Returns the AI-generated fix recommendation and suggested remediation PR content for a finding.",
+        method: "GET", path: "/findings/{id}/fix-recommendation", summary: "Get Code Singularity fix recommendation", tag: "Findings",
+        description: "Returns Code Singularity-generated fix recommendation and suggested remediation PR content for a finding.",
         parameters: [{ name: "id", location: "path", type: "integer", required: true, description: "FINDINGS.ID" }],
         responses: [{ status: 200, description: "Fix recommendation" }, { status: 404, description: "No finding with this id" }],
       },
@@ -1615,9 +1615,9 @@ export const devSecOps: AppData = {
         ],
       },
       {
-        category: "Automation & AI",
+        category: "Automation & Code Singularity",
         metrics: [
-          { name: "Risk Scores Generated", unit: "per score", description: "Release risk and exploitability scores generated by the AI agents." },
+          { name: "Risk Scores Generated", unit: "per score", description: "Release risk and exploitability scores generated by the Code Singularity agents." },
           { name: "Assistant Queries", unit: "per query", description: "Natural-language release assistant queries answered." },
         ],
       },

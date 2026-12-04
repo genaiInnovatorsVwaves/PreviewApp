@@ -98,6 +98,12 @@ export interface UseCase {
   preconditions: string[];
   mainFlow: string[];
   acceptanceCriteria: AcceptanceCriterion[];
+  /** What happens when the main flow cannot be followed. */
+  alternateFlows?: string[];
+  /** The business rules this feature applies. */
+  rules?: string[];
+  /** What is true once the feature has run. */
+  postconditions?: string[];
 }
 
 export interface EntityField {
@@ -204,7 +210,31 @@ export interface WorkflowNotification {
   recipient: string;
 }
 
+/** A workflow drawn as a BPMN diagram: swimlanes, events, tasks and gateways on a grid. */
+export interface BpmnNode {
+  id: string;
+  /** start/end events, a task done by a person, a task done by the system, a decision, a parallel split or join, a timer. */
+  type: "start" | "end" | "task" | "service" | "gateway" | "parallel" | "timer";
+  label: string;
+  lane: string;
+  /** Grid column, left to right. */
+  col: number;
+}
+
+export interface BpmnEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface BpmnFlow {
+  lanes: string[];
+  nodes: BpmnNode[];
+  edges: BpmnEdge[];
+}
+
 export interface WorkflowItem {
+  bpmn?: BpmnFlow;
   title: string;
   description: string;
   trigger: string;
@@ -436,6 +466,8 @@ export interface DocSection {
   title: string;
   level: 1 | 2;
   paragraphs: string[];
+  /** A table shown after the paragraphs. */
+  table?: { head: string[]; rows: string[][] };
 }
 
 export interface GeneratedDocument {
@@ -469,8 +501,77 @@ export interface AppData {
   createData: CreateData;
   operateData: OperateData;
   operatePreview: OperatePreview;
+  /** The conversation during the build, shown from Create onwards. `chat` is the Think conversation. */
+  createChat?: ChatMessage[];
+  /** Gaps found before the build, and the part of the application that closes each. */
+  gaps?: GapItem[];
+  /** Before/after picture of a modernized system (Modernize projects). */
+  modernization?: ModernizationInfo;
+  /** Records the built-in running-application preview works with. */
+  preview?: PreviewModel;
   /** When set, "Preview" launches this real external URL instead of the internal simulated /preview/:id page. */
   externalPreviewUrl?: string;
   /** When set, the Think stage renders a generated-documentation gallery (Git-import flow) instead of the Overview/Architecture/Use Cases/Entities/Persona tabs. */
   documentGallery?: DocumentGalleryData;
+}
+
+// ---- Modernize: before and after ----
+export interface ModernizationInfo {
+  /** One sentence on what the existing system is. */
+  legacySummary: string;
+  /** Headline measures: "Time to release a change", before and after. */
+  headline: { label: string; before: string; after: string }[];
+  /** Aspect-by-aspect comparison. */
+  comparison: { aspect: string; before: string; after: string }[];
+  /** How the old system stood on the things the platform now provides. */
+  legacyState?: { security: string; access: string; assistants: string; audit: string; testing: string };
+  /** The old state in two or three words, for cards. */
+  legacyShort?: { security: string; access: string; assistants: string; audit: string; testing: string };
+  /** How the system itself changed, in a few words each side. */
+  shifts?: { aspect: string; before: string; after: string }[];
+  /** A screen of the old system, as fixed-width text lines. */
+  legacyScreen: { title: string; lines: string[] };
+  /** The analysis run that produced the documents. */
+  run: { label: string; description: string; duration: string; facts: { label: string; value: string }[] }[];
+}
+
+// ---- Built-in running-application preview ----
+export interface PreviewField {
+  label: string;
+  kind: "text" | "long" | "number" | "money" | "percent" | "date" | "choice" | "link" | "yesno";
+  options?: string[];
+  /** Record type this field links to. */
+  linksTo?: string;
+}
+
+export interface PreviewRecordType {
+  name: string;
+  plural: string;
+  about: string;
+  fields: PreviewField[];
+  /** Lifecycle in order; empty for reference data. */
+  states: string[];
+  exits: string[];
+  /** States that need an approver to enter. */
+  approvalStates: string[];
+  rows: { ref: string; status: string; values: Record<string, string> }[];
+}
+
+export interface PreviewModel {
+  roles: { name: string; level: "operator" | "approver" | "viewer" | "admin" }[];
+  types: PreviewRecordType[];
+}
+
+// ---- Gaps and how they are closed ----
+export interface GapItem {
+  /** The gap, stated as a fact. */
+  gap: string;
+  /** Where the fact comes from: the measurement, sample or source. */
+  evidence: string;
+  /** What the application does about it: the mechanism, not the benefit. */
+  closedBy: string;
+  /** The parts of the application that do it. */
+  via: { kind: "Workflow" | "Rule" | "Assistant" | "Data" | "Access" | "Integration" | "Security"; name: string }[];
+  /** How the gap is measured. `target` is a target until it has been measured in use. */
+  measure?: { label: string; before: string; target: string; basis: string };
 }

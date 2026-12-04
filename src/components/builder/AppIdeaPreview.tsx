@@ -545,7 +545,7 @@ function RanAiInsightsPanel() {
     <div>
       <div className="mb-4 flex items-center gap-2 vw-card-title-lg">
         <Sparkles className="size-5" style={{ color: "var(--vw-color-amber-500)" }} />
-        AI Insights
+        Code Singularity Insights
       </div>
       <div className="space-y-3">
         {RAN_AI_INSIGHTS.map((ins, i) => (
@@ -575,7 +575,7 @@ function RanAiAgentsPanel() {
     <div>
       <div className="mb-4 flex items-center gap-2 vw-card-title-lg">
         <Bot className="size-5" style={{ color: "var(--vw-color-blue-500)" }} />
-        AI Agents
+        Code Singularity Agents
       </div>
       <div className="space-y-3">
         {RAN_AI_AGENTS.map((a) => (
@@ -720,8 +720,8 @@ const RAN_MENU = [
   "Rollout & Deployment",
   "Commercial",
   "Network Intelligence",
-  "AI Insights",
-  "AI Agents",
+  "Code Singularity Insights",
+  "Code Singularity Agents",
   "Operations",
   "Digital Twin",
   "Platform & Admin",
@@ -753,8 +753,8 @@ function getAppLayout(data: AppData): { title: string; sections: AppSection[]; s
       "Rollout & Deployment": <RanRolloutDeploymentPanel />,
       Commercial: <RanCommercialPanel />,
       "Network Intelligence": <RanNetworkIntelligencePanel />,
-      "AI Insights": <RanAiInsightsPanel />,
-      "AI Agents": <RanAiAgentsPanel />,
+      "Code Singularity Insights": <RanAiInsightsPanel />,
+      "Code Singularity Agents": <RanAiAgentsPanel />,
       Operations: <RanOperationsPanel />,
       "Digital Twin": <RanDigitalTwinPanel />,
       "Platform & Admin": <RanPlatformAdminPanel primary={primary} />,

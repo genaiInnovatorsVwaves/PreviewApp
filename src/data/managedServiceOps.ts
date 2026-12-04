@@ -36,7 +36,7 @@ export const managedServiceOps: AppData = {
     { role: "ai", text: "Got it — inbound topology/traffic ingestion per customer estate with strict tenant isolation, and an outbound feed into your on-call and paging tooling. Given this handles revenue-sensitive data across dozens of customers, what's the security posture?" },
     { role: "user", text: "SSO required, and every customer's data has to be logically walled off from every other customer — this is the one place a cross-tenant data leak would be catastrophic for us contractually." },
     { role: "ai", text: "Strict tenant isolation as a first-class security requirement, not just a nice-to-have — I'm capturing that explicitly. Architecture is documented. Now Use Cases — walk me through what happens when a brand new customer estate is onboarded." },
-    { role: "user", text: "We connect to their observability stack, and the system discovers their service topology automatically — what talks to what. Then it tries to map services to business processes, but that mapping starts as AI-suggested, not confirmed." },
+    { role: "user", text: "We connect to their observability stack, and the system discovers their service topology automatically — what talks to what. Then it tries to map services to business processes, but that mapping starts as Code Singularity-suggested, not confirmed." },
     { role: "ai", text: "So topology discovery is largely automated, but business-process mapping needs a human-in-the-loop confirmation step before it's trusted for revenue-at-risk calculations. Who confirms those suggested mappings?" },
     { role: "user", text: "Usually the Customer Success or Account Manager for that customer, sometimes with an SRE double-checking the technical accuracy." },
     { role: "ai", text: "And what happens once an incident actually fires?" },
@@ -92,7 +92,7 @@ export const managedServiceOps: AppData = {
       "Full success metrics and rollout milestones were finalized during THINK-stage requirements gathering and signed off before build. Expected measurable improvements include sub-minute blast-radius clarity during live incidents (down from roughly an hour today), proactive detection of standing-risk hotspots before they cause an outage, and revenue-at-risk figures trusted enough for customer-facing incident communication.",
     scope: [
       "Live service topology discovery and dependency graphing per customer estate",
-      "Business-process-to-service mapping with AI-suggested and human-confirmed states",
+      "Business-process-to-service mapping with Code Singularity-suggested and human-confirmed states",
       "Continuous standing-risk scoring with explainable primary-factor reasoning",
       "Automated blast-radius and revenue-at-risk calculation on incident detection",
       "Continuous incident severity recalculation based on SLO burn rate",
@@ -121,7 +121,7 @@ export const managedServiceOps: AppData = {
       "What-if blast-radius simulation",
     ],
     risks: [
-      { title: "Automated topology discovery misidentifies a dependency", mitigation: "AI-suggested mappings require human confirmation before feeding revenue-at-risk calculations", level: "Medium" },
+      { title: "Automated topology discovery misidentifies a dependency", mitigation: "Code Singularity-suggested mappings require human confirmation before feeding revenue-at-risk calculations", level: "Medium" },
       { title: "Cross-tenant data leakage between customer estates", mitigation: "Strict logical tenant isolation enforced at every data-access layer, independently audited", level: "High" },
       { title: "Revenue-at-risk figures are trusted before the model is mature enough", mitigation: "Figures are labeled with confidence and mapping-confirmation status until process mappings reach majority confirmation", level: "Medium" },
     ],
@@ -207,9 +207,9 @@ export const managedServiceOps: AppData = {
       ],
     },
     {
-      title: "Confirm AI-Suggested Business Process Mapping",
+      title: "Confirm Code Singularity-Suggested Business Process Mapping",
       actor: "Customer Success / Account Manager",
-      description: "Review and confirm an AI-suggested mapping between a business process and the services that support it before it feeds revenue-at-risk calculations.",
+      description: "Review and confirm a Code Singularity-suggested mapping between a business process and the services that support it before it feeds revenue-at-risk calculations.",
       priority: "High",
       trigger: "The mapping-suggestion agent proposes a new service-to-process mapping.",
       preconditions: ["A Business Process record exists for the customer", "A suggested mapping is pending review"],
@@ -610,7 +610,7 @@ export const managedServiceOps: AppData = {
       quote: "I can't walk into a customer reliability review with a gut feeling about what's risky. I need the ranked list and the number behind it.",
       experienceLevel: "6 years in enterprise customer success",
       accessLevel: "Account-scoped — read access to process exposure and standing risk for assigned customers, plus mapping confirmation",
-      goals: ["Confirm AI-suggested process mappings accurately and quickly", "See a ranked view of process exposure per customer", "Walk into reliability reviews with credible, current data"],
+      goals: ["Confirm Code Singularity-suggested process mappings accurately and quickly", "See a ranked view of process exposure per customer", "Walk into reliability reviews with credible, current data"],
       painPoints: ["Process-to-service mappings exist informally and aren't trusted for real numbers", "No ranked view of which business processes carry the most exposure", "Reliability conversations rely on anecdote, not current risk data"],
       toolsToday: ["Account review spreadsheets", "Ad hoc conversations with SREs before customer meetings", "Email threads with engineering for status updates"],
       successMetrics: ["Every high-value process mapping confirmed within a week of suggestion", "Process exposure ranking used in every customer reliability review", "Zero customer-facing revenue-at-risk figures based on unconfirmed mappings"],
@@ -759,7 +759,7 @@ export const managedServiceOps: AppData = {
             field("BUSINESS_PROCESS_ID", "Reference", { modifier: "FK", validation: "required", description: "References BUSINESS_PROCESSES" }),
             field("SERVICE_ID", "Reference", { modifier: "FK", validation: "required", description: "References SERVICES" }),
             field("MAPPING_STATUS_ID", "Reference", { modifier: "FK", validation: "required, only Confirmed feeds revenue-at-risk", description: "References PROCESS_MAPPING_STATUSES" }),
-            field("CONFIDENCE_SCORE", "Decimal", { description: "AI-suggested mapping confidence, 0-1; null once manually confirmed" }),
+            field("CONFIDENCE_SCORE", "Decimal", { description: "Code Singularity-suggested mapping confidence, 0-1; null once manually confirmed" }),
             ...auditFields(false),
           ],
         },
@@ -918,7 +918,7 @@ export const managedServiceOps: AppData = {
       },
       {
         title: "Business-Process-to-Service Mapping Discovery & Confirmation",
-        description: "Suggests service-to-business-process mappings via AI and routes them for human confirmation before they feed revenue-at-risk calculations.",
+        description: "Suggests service-to-business-process mappings via Code Singularity and routes them for human confirmation before they feed revenue-at-risk calculations.",
         trigger: "The mapping-suggestion agent identifies a candidate service-to-process relationship.",
         sla: "1 week for high-value processes",
         level: "Assisted",
@@ -1179,7 +1179,7 @@ export const managedServiceOps: AppData = {
       },
       {
         method: "PATCH", path: "/process-service-mappings/{id}/confirm", summary: "Confirm a suggested mapping", tag: "Business Processes",
-        description: "Confirms an AI-suggested service-to-process mapping, making it eligible for revenue-at-risk calculation.",
+        description: "Confirms a Code Singularity-suggested service-to-process mapping, making it eligible for revenue-at-risk calculation.",
         parameters: [{ name: "id", location: "path", type: "integer", required: true, description: "PROCESS_SERVICE_MAPPINGS.ID" }],
         responses: [{ status: 200, description: "Mapping confirmed" }, { status: 404, description: "No mapping with this id" }],
       },
@@ -1392,7 +1392,7 @@ export const managedServiceOps: AppData = {
     businessRules: [
       {
         name: "Confirmed-Mapping-Only Revenue Rule", entity: "Process Service Mappings",
-        description: "Revenue-at-risk figures only include business processes whose service mapping has been explicitly confirmed, never AI-suggested-only mappings.",
+        description: "Revenue-at-risk figures only include business processes whose service mapping has been explicitly confirmed, never Code Singularity-suggested-only mappings.",
         trigger: "Revenue-at-risk is calculated for an incident or simulation",
         condition: "A touched business process has only a Suggested, not Confirmed, mapping to the affected service",
         enforcement: "Excludes that process's revenue figure from the total and lists it separately as excluded-unconfirmed",
@@ -1486,9 +1486,9 @@ export const managedServiceOps: AppData = {
         ],
       },
       {
-        category: "Automation & AI",
+        category: "Automation & Code Singularity",
         metrics: [
-          { name: "Mapping Suggestions Generated", unit: "per suggestion", description: "Business-process-to-service mapping suggestions generated by the AI agent." },
+          { name: "Mapping Suggestions Generated", unit: "per suggestion", description: "Business-process-to-service mapping suggestions generated by the Code Singularity agent." },
           { name: "Risk Explanations Generated", unit: "per explanation", description: "Plain-language primary-factor explanations generated for High/Critical hotspots." },
         ],
       },
