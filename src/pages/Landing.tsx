@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Plus, GitBranch, Search, LayoutList, LayoutGrid, ChevronRight, ArrowRight, AppWindow, FileCode2, Play, Check } from "lucide-react";
+import { Plus, GitBranch, Search, LayoutList, LayoutGrid, ChevronRight, ArrowRight, AppWindow, FileCode2, Check } from "lucide-react";
 import { catalog, PLATFORM_ORDER, PLATFORM_TOTAL, TOTAL_APPS } from "../data/catalog";
+import { CARD_DETAIL } from "../data/cardDetail";
 import type { CatalogCard, PlatformKey } from "../data/types";
 import { authorFullName, timeAgo } from "../lib/utils";
 import { CreateAppDialog } from "../components/landing/CreateAppDialog";
@@ -40,6 +41,13 @@ const FILTERS: { key: StatusFilter; label: string; match: (s: ProjectStatusKey) 
  * the first comma, dash or full stop after a sensible length. If that is still too long, it is
  * cut at a word and any dangling joining word is dropped.
  */
+/** The card's description: what the application is, then who works in it and on which records. */
+function about(card: CatalogCard): string {
+  const text = card.description.replace(/\*\*/g, "").trim();
+  const more = CARD_DETAIL[card.id];
+  return more && text.length < 260 ? `${text}${/[.!?]$/.test(text) ? "" : "."} ${more}` : text;
+}
+
 function summary(description: string, max = 118): string {
   const text = description.replace(/\*\*/g, "").trim();
   const sentence = text.match(/^.*?[.!?](?=\s|$)/)?.[0];
@@ -107,8 +115,6 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
     );
   }, [scoped, query, status, mineOnly]);
 
-  // Headline numbers are the loaded sample's shares applied to the product total.
-  const share = (n: number) => Math.round((n / Math.max(scoped.length, 1)) * total);
   const pct = (n: number) => `${Math.round((n / Math.max(scoped.length, 1)) * 100)}% of all applications`;
 
   const open = (card: CatalogCard) => navigate(`/app/${card.id}`, { state: { from: location.pathname } });
@@ -119,7 +125,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
       <div className="cx-page is-fit">
         <div className="cx-page-inner">
           {/* What this is, how it works, and where the work stands */}
-          <section className="cx-card" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr)", flex: "none", overflow: "hidden", background: "linear-gradient(100deg, color-mix(in srgb, var(--cx-brand) 8%, #fff) 0%, #fff 46%)" }}>
+          <section className="cx-card" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr)", flex: "none", overflow: "hidden", boxShadow: "none" }}>
             {/* What it is */}
             <div className="vw-flex vw-flex-col vw-justify-center" style={{ padding: "0.875rem 1.25rem", minWidth: 0 }}>
               <h1 className="cx-h1" style={{ fontSize: "1.25rem", lineHeight: 1.3 }}>
@@ -164,7 +170,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
                       </button>
                       {parts.map(([l, key, n, colour]) => (
                         <button key={l} type="button" onClick={() => setStatus(key)} title={`Show ${l.toLowerCase()} projects`} className="text-left ov-hit" style={{ flex: 1, padding: "0.125rem 0.5rem", borderRadius: 6, borderLeft: "1px solid var(--grayColor100)" }}>
-                          <span className="cx-num" style={{ display: "block", fontSize: "1.25rem", fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.38, color: "var(--cx-text)" }}>{share(n).toLocaleString()}</span>
+                          <span className="cx-num" style={{ display: "block", fontSize: "1.25rem", fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.38, color: "var(--cx-text)" }}>{n.toLocaleString()}</span>
                           <span className="vw-flex vw-items-center" style={{ gap: "0.3125rem", fontSize: "0.75rem", color: "var(--cx-text-2)", whiteSpace: "nowrap" }}>
                             <span style={{ width: 7, height: 7, borderRadius: 999, background: colour }} />
                             {l}
@@ -184,12 +190,13 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
           </section>
 
           {/* Projects */}
-          <section className="cx-card" style={{ overflow: "hidden", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flex: "none", padding: "0.625rem 1rem", borderBottom: "1px solid var(--cx-line)", flexWrap: "wrap" }}>
+          {/* No frame of its own: the host application already frames the page, so the toolbar and the cards sit straight on it. */}
+          <section style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "0.625rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flex: "none", padding: "0 0.125rem", flexWrap: "wrap" }}>
               <div style={{ marginRight: "0.5rem" }}>
                 <h2 className="cx-h2">Projects</h2>
                 <p className="cx-sub cx-num">
-                  Showing {rows.length} of {total.toLocaleString()}
+                  {rows.length === total ? `${total} applications` : `Showing ${rows.length} of ${total}`}
                 </p>
               </div>
               <div className="cx-seg">
@@ -235,7 +242,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
             {rows.length === 0 ? (
               <div style={{ padding: "3rem 1rem", textAlign: "center", color: "var(--cx-text-3)", fontSize: "0.875rem" }}>No projects match. Clear the search or pick another status.</div>
             ) : view === "list" ? (
-              <div className="cx-scroll" style={{ flex: 1 }}>
+              <div className="cx-scroll cx-card no-scrollbar" style={{ flex: 1, boxShadow: "none" }}>
               <table className="cx-table">
                 <thead>
                   <tr>
@@ -282,17 +289,6 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
                         <td className="cx-num" style={{ fontSize: "0.8125rem" }}>{timeAgo(card.minutesAgo)}</td>
                         <td>
                           <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.25rem" }}>
-                            <button
-                              type="button"
-                              title="Open the running application"
-                              className="cx-btn is-ghost is-icon is-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/preview/${card.id}`, { state: { from: location.pathname } });
-                              }}
-                            >
-                              <Play className="size-4" />
-                            </button>
                             <span className="cx-btn is-ghost is-icon is-sm" title="Open project">
                               <ChevronRight className="size-4" />
                             </span>
@@ -305,7 +301,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
               </table>
               </div>
             ) : (
-              <div className="cx-scroll" style={{ flex: 1, alignContent: "start", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridAutoRows: "max-content", gap: "0.75rem", padding: "0.75rem", background: "var(--cx-sunken)" }}>
+              <div className="cx-scroll no-scrollbar" style={{ flex: 1, alignContent: "start", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridAutoRows: "max-content", gap: "0.75rem", padding: "0 0 0.25rem" }}>
                 {rows.map(({ card, progress }) => {
                   const st = STATUS[progress.status];
                   const m = isModern(card);
@@ -318,18 +314,18 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
                       onClick={() => open(card)}
                       onKeyDown={(e) => e.key === "Enter" && open(card)}
                       className="cx-card is-link"
-                      style={{ display: "flex", flexDirection: "column", minWidth: 0, overflow: "hidden" }}
+                      style={{ display: "flex", flexDirection: "column", minWidth: 0, overflow: "hidden", boxShadow: "none" }}
                     >
-                      <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem", padding: "0.875rem 1rem 0.75rem", flex: 1 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem", padding: "1rem 1rem 0.875rem", flex: 1 }}>
                         <div style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem" }}>
                           <div style={{ flex: 1, fontSize: "0.9375rem", lineHeight: 1.3, fontWeight: 500, color: "var(--cx-text)" }}>{card.title}</div>
                           <span className={`cx-badge ${st.tone}`} title={st.explain}>{st.label}</span>
                         </div>
-                        <div title={card.description.replace(/\*\*/g, "")} style={{ fontSize: "0.8125rem", lineHeight: 1.5, height: "4.5em", color: "var(--cx-text-2)", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 3, overflow: "hidden" }}>{card.description.replace(/\*\*/g, "")}</div>
+                        <div title={about(card)} style={{ fontSize: "0.8125rem", lineHeight: 1.5, height: "4.5em", color: "var(--cx-text-2)", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 3, overflow: "hidden" }}>{about(card)}</div>
                       </div>
 
                       {/* Where it stands */}
-                      <div style={{ padding: "0 1rem 0.625rem" }}>
+                      <div style={{ padding: "0.25rem 1rem 0.75rem" }}>
                         {/* One bar per stage, each named, so it is clear which are done and which one is under way */}
                         <div style={{ display: "grid", gridTemplateColumns: `repeat(${progress.stages.length}, minmax(0, 1fr))`, gap: 6 }}>
                           {progress.stages.map((sg) => {
@@ -349,22 +345,9 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
                       </div>
 
                       {/* Who and when */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", padding: "0.375rem 0.5rem 0.375rem 1rem", borderTop: "1px solid var(--grayColor100)", fontSize: "0.75rem", color: "var(--cx-text-3)" }}>
-                        <span style={{ color: "var(--cx-text-2)" }}>{owner.split(" ")[0]}</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", padding: "0.625rem 1rem", borderTop: "1px solid var(--grayColor100)", fontSize: "0.8125rem", color: "var(--cx-text-3)" }}>
+                        <span style={{ color: "var(--cx-text-2)" }}>{owner}</span>
                         <span className="cx-num" style={{ whiteSpace: "nowrap" }}>· {timeAgo(card.minutesAgo).replace(/ minutes? ago/, " min ago").replace(/ hours? ago/, " hr ago")}</span>
-                        <button
-                          type="button"
-                          title="Open the running application"
-                          className="cx-btn is-ghost is-sm"
-                          style={{ marginLeft: "auto" }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/preview/${card.id}`, { state: { from: location.pathname } });
-                          }}
-                        >
-                          <Play className="size-3.5" />
-                          Run
-                        </button>
                       </div>
                     </div>
                   );

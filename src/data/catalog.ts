@@ -507,7 +507,7 @@ export const catalog: CatalogCard[] = [
   ...esmFillers,
 ];
 
-export const TOTAL_APPS = 1151;
+export const TOTAL_APPS = catalog.length;
 
 export const PLATFORM_META: Record<PlatformKey, { name: string; tagline: string }> = {
   nsi: { name: "NetSingularity", tagline: "Telecom" },
@@ -518,15 +518,7 @@ export const PLATFORM_META: Record<PlatformKey, { name: string; tagline: string 
   esm: { name: "EnterpriseSingularity", tagline: "Project Management · Docs from Git" },
 };
 
-/** Displayed catalog total per platform — the marketplace framing (like `TOTAL_APPS`), not the literal count of built entries. */
-export const PLATFORM_TOTAL: Record<PlatformKey, number> = {
-  nsi: 1151,
-  osi: 340,
-  esi: 265,
-  nsm: 512,
-  osm: 298,
-  esm: 187,
-};
+
 
 const SHOWCASE_INNOVATE = [procurementCard.id, fieldServiceCard.id];
 const SHOWCASE_MODERNIZE = [billingCard.id, bankingCard.id];
@@ -539,10 +531,13 @@ const ESM_TOP = ["contract-lifecycle-manager"];
  * tagged for that platform (in catalog order). New filler entries just need the right `platforms`
  * tag — they don't require any manual list maintenance here.
  */
+/** How many applications each listing holds. */
+const LIST_SIZE = 58;
+
 function orderFor(platform: PlatformKey, top: string[] = []): string[] {
   const topSet = new Set(top);
   const rest = catalog.filter((c) => c.platforms?.includes(platform) && !topSet.has(c.id)).map((c) => c.id);
-  return [...top, ...rest];
+  return [...top, ...rest].slice(0, LIST_SIZE);
 }
 
 export const PLATFORM_ORDER: Record<PlatformKey, string[]> = {
@@ -555,3 +550,6 @@ export const PLATFORM_ORDER: Record<PlatformKey, string[]> = {
   osm: orderFor("osm", SHOWCASE_MODERNIZE),
   esm: orderFor("esm", [...SHOWCASE_MODERNIZE, ...ESM_TOP]),
 };
+
+/** How many applications each listing holds: the literal count, so the headline figure matches the list. */
+export const PLATFORM_TOTAL = Object.fromEntries(Object.entries(PLATFORM_ORDER).map(([k, ids]) => [k, ids.length])) as Record<PlatformKey, number>;

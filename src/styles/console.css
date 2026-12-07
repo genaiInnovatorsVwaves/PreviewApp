@@ -582,6 +582,14 @@
   color: var(--cx-brand);
   box-shadow: 0 0 0 3px var(--cx-brand-soft);
 }
+/* Sets the overview apart from the stages that follow it. */
+.cx-stage-rule {
+  align-self: center;
+  width: 1px;
+  height: 1.25rem;
+  margin: 0 0.25rem;
+  background: var(--cx-line);
+}
 .cx-stage-name {
   font-size: 0.875rem;
   font-weight: 500;

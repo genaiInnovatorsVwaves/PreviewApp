@@ -35,9 +35,12 @@ export function StudioStepper({
   return (
     <nav className="cx-stages">
       <button type="button" onClick={() => onChange(null)} disabled={!overview} title={overview ? "Overview" : "The overview opens once the requirements are signed off"} className={`cx-stage${stage === null ? " is-on" : ""}`}>
-        <LayoutDashboard className="size-4" />
+        <span className={`cx-stage-dot${overview ? " is-done" : ""}`}>
+          <LayoutDashboard className="size-3" strokeWidth={2.25} />
+        </span>
         <span className="cx-stage-name">Overview</span>
       </button>
+      <span className="cx-stage-rule" aria-hidden />
       {STUDIO_STAGES.filter((s) => SHOW_OPERATE || s.key !== "operate").map((s, i) => {
         const done = completed.has(s.key);
         const locked = i >= reached;
