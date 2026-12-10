@@ -9,6 +9,7 @@ import { CreateAppDialog } from "../components/landing/CreateAppDialog";
 import { GitImportDialog } from "../components/landing/GitImportDialog";
 import { ConsoleShell } from "../components/console/ConsoleShell";
 import { projectProgress, type ProjectProgress, type ProjectStatusKey } from "../lib/projectStatus";
+import { SHOW_OPERATE } from "../lib/studioGuide";
 
 /**
  * Home: what the product does (one sentence and the four stages), where the work
