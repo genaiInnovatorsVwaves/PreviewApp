@@ -9,7 +9,6 @@ import { CreateAppDialog } from "../components/landing/CreateAppDialog";
 import { GitImportDialog } from "../components/landing/GitImportDialog";
 import { ConsoleShell } from "../components/console/ConsoleShell";
 import { projectProgress, type ProjectProgress, type ProjectStatusKey } from "../lib/projectStatus";
-import { STAGE_GUIDE, SHOW_OPERATE, type GuideStage } from "../lib/studioGuide";
 
 /**
  * Home: what the product does (one sentence and the four stages), where the work
@@ -61,7 +60,6 @@ function summary(description: string, max = 118): string {
   return `${clause.replace(/[,;:\s]+$/, "")}.`;
 }
 
-const STAGES: GuideStage[] = SHOW_OPERATE ? ["think", "create", "deploy", "operate"] : ["think", "create", "deploy"];
 
 function nextStep(p: ProjectProgress): string {
   const cur = p.stages.find((s) => s.state === "current" || s.state === "generating");
@@ -115,8 +113,6 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
     );
   }, [scoped, query, status, mineOnly]);
 
-  const pct = (n: number) => `${Math.round((n / Math.max(scoped.length, 1)) * 100)}% of all applications`;
-
   const open = (card: CatalogCard) => navigate(`/app/${card.id}`, { state: { from: location.pathname } });
   const isModern = (card: CatalogCard) => modernize || (!!card.platforms?.length && card.platforms.every((p) => p.endsWith("m")));
 
@@ -125,7 +121,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
       <div className="cx-page is-fit">
         <div className="cx-page-inner">
           {/* What this is, how it works, and where the work stands */}
-          <section className="cx-card" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr)", flex: "none", overflow: "hidden", boxShadow: "none" }}>
+          <section className="cx-card" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "none", overflow: "hidden", boxShadow: "none" }}>
             {/* What it is */}
             <div className="vw-flex vw-flex-col vw-justify-center" style={{ padding: "0.875rem 1.25rem", minWidth: 0 }}>
               <h1 className="cx-h1" style={{ fontSize: "1.25rem", lineHeight: 1.3 }}>
@@ -134,58 +130,6 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
               <p style={{ margin: "0.25rem 0 0", fontSize: "0.8125rem", lineHeight: 1.45, color: "var(--cx-text-2)" }}>
                 {modernize ? "Existing systems are analysed from their source code, documented and rebuilt." : "New applications are specified, built and released to production."}
               </p>
-            </div>
-
-            {/* How it works: the stages every project moves through */}
-            <ol className="vw-flex vw-items-start" style={{ margin: 0, padding: "0.875rem 1rem", listStyle: "none", borderLeft: "1px solid var(--cx-line)", alignSelf: "stretch", alignItems: "center" }}>
-              {STAGES.map((k, i) => {
-                const g = STAGE_GUIDE[k];
-                return (
-                  <li key={k} title={g.question} className="vw-flex vw-flex-col vw-items-center" style={{ flex: 1, minWidth: 0, gap: "0.3125rem", position: "relative" }}>
-                    {i > 0 && <span style={{ position: "absolute", top: "0.9375rem", right: "50%", width: "100%", height: 2, background: "var(--cx-brand-line)" }} />}
-                    <span style={{ position: "relative", zIndex: 1, display: "grid", placeItems: "center", width: "1.875rem", height: "1.875rem", borderRadius: 999, background: "#fff", border: "1.5px solid var(--cx-brand)", color: "var(--cx-brand)" }}>
-                      <g.Icon className="size-4" />
-                    </span>
-                    <span style={{ fontSize: "0.75rem", lineHeight: 1.3, fontWeight: 500, color: "var(--cx-text)", textAlign: "center" }}>{g.label}</span>
-                    <span style={{ fontSize: "0.6875rem", color: "var(--cx-text-3)", textAlign: "center" }}>{g.plain}</span>
-                  </li>
-                );
-              })}
-            </ol>
-
-            {/* Where the work stands; each figure filters the list below */}
-            <div className="vw-flex vw-flex-col vw-justify-center" style={{ padding: "0.75rem 1.25rem", borderLeft: "1px solid var(--cx-line)", minWidth: 0 }}>
-              {(() => {
-                const parts: [string, StatusFilter, number, string][] = [
-                  ["Live", "live", counts.live, "var(--cx-green)"],
-                  ["Being built", "progress", counts.progress, "var(--cx-brand)"],
-                  ["Planning", "planning", counts.planning, "var(--grayColor400)"],
-                ];
-                return (
-                  <>
-                    <div className="vw-flex" style={{ gap: "0.25rem" }}>
-                      <button type="button" onClick={() => setStatus("all")} title="Show all projects" className="text-left ov-hit" style={{ flex: "none", padding: "0.125rem 0.875rem 0.125rem 0", borderRadius: 6, whiteSpace: "nowrap" }}>
-                        <span className="cx-num" style={{ display: "block", fontSize: "1.5rem", fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.15, color: "var(--cx-text)" }}>{total.toLocaleString()}</span>
-                        <span style={{ display: "block", fontSize: "0.75rem", lineHeight: 1.3, color: "var(--cx-text-2)" }}>Total applications</span>
-                      </button>
-                      {parts.map(([l, key, n, colour]) => (
-                        <button key={l} type="button" onClick={() => setStatus(key)} title={`Show ${l.toLowerCase()} projects`} className="text-left ov-hit" style={{ flex: 1, padding: "0.125rem 0.5rem", borderRadius: 6, borderLeft: "1px solid var(--grayColor100)" }}>
-                          <span className="cx-num" style={{ display: "block", fontSize: "1.25rem", fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.38, color: "var(--cx-text)" }}>{n.toLocaleString()}</span>
-                          <span className="vw-flex vw-items-center" style={{ gap: "0.3125rem", fontSize: "0.75rem", color: "var(--cx-text-2)", whiteSpace: "nowrap" }}>
-                            <span style={{ width: 7, height: 7, borderRadius: 999, background: colour }} />
-                            {l}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="vw-flex" style={{ gap: 2, height: "0.375rem", marginTop: "0.5rem", borderRadius: 999, overflow: "hidden" }}>
-                      {parts.map(([l, , n, colour]) => (
-                        <span key={l} title={`${l}: ${pct(n)}`} style={{ flex: Math.max(n, 0.01), background: colour }} />
-                      ))}
-                    </div>
-                  </>
-                );
-              })()}
             </div>
           </section>
 
