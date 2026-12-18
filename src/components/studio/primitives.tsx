@@ -213,8 +213,11 @@ export function AccordionCard({
   right,
   children,
   defaultOpen = false,
+  mark,
 }: {
   Icon: LucideIcon;
+  /** A small product mark shown before the title. */
+  mark?: ReactNode;
   title: string;
   description?: string;
   right?: ReactNode;
@@ -230,7 +233,10 @@ export function AccordionCard({
     return (
       <>
         <button type="button" className="cx-pick" data-picked={open} aria-current={open || undefined} onClick={toggle}>
-          <span className="cx-pick-title">{title}</span>
+          <span className="cx-pick-title" style={mark ? { display: "flex", alignItems: "center", gap: "0.5rem" } : undefined}>
+            {mark}
+            {title}
+          </span>
           {description && <span className="cx-pick-text">{description}</span>}
         </button>
         {open &&
@@ -238,6 +244,7 @@ export function AccordionCard({
           createPortal(
             <div className="vw-flex vw-flex-col" style={{ gap: "0.875rem", padding: "1rem 1.25rem 1.25rem" }}>
               <div className="vw-flex vw-items-start" style={{ gap: "1rem" }}>
+                {mark}
                 <div style={{ flex: "1 1 auto", minWidth: 0 }}>
                   <div style={{ fontSize: "1rem", fontWeight: 500, color: "var(--grayColor900)", lineHeight: 1.4 }}>{title}</div>
                   {description && <div style={{ marginTop: "0.125rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--grayColor600)" }}>{description}</div>}

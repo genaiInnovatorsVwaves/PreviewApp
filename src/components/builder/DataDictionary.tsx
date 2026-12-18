@@ -3,6 +3,7 @@ import { Database } from "lucide-react";
 import type { AppData } from "../../data/types";
 import { Accordion } from "../ui/Accordion";
 import { cn } from "../../lib/utils";
+import { mysqlType } from "../../lib/mysqlType";
 
 const typeColor: Record<string, string> = {
   Integer: "var(--vw-color-blue-600)",
@@ -12,6 +13,8 @@ const typeColor: Record<string, string> = {
   DateTime: "var(--vw-color-pink-600)",
   Boolean: "var(--vw-color-cyan-600)",
   Decimal: "var(--vw-color-blue-600)",
+  Enum: "var(--vw-color-purple-600)",
+  Money: "var(--vw-color-blue-600)",
 };
 
 export function DataDictionary({ data }: { data: AppData }) {
@@ -74,7 +77,7 @@ export function DataDictionary({ data }: { data: AppData }) {
                         )}
                         {f.name}
                       </td>
-                      <td className="whitespace-nowrap" style={{ fontWeight: 500, color: typeColor[f.type] ?? "var(--vw-color-gray-500)" }}>{f.type}</td>
+                      <td className={f.type === "Enum" ? undefined : "whitespace-nowrap"} title={`${f.type}, stored as ${mysqlType(f)}`} style={{ fontWeight: 500, fontFamily: "ui-monospace, Menlo, monospace", fontSize: "0.75rem", maxWidth: "16rem", color: typeColor[f.type] ?? "var(--vw-color-gray-500)" }}>{mysqlType(f)}</td>
                       <td style={{ color: "var(--vw-color-gray-500)" }}>{f.validation}</td>
                       <td className="whitespace-nowrap" style={{ fontWeight: 500, color: "var(--vw-color-pink-500)" }}>{f.analytics}</td>
                       <td style={{ color: "var(--vw-color-gray-500)" }}>{f.description}</td>

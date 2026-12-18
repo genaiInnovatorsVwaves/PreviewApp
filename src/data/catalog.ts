@@ -7,11 +7,19 @@ import { osmFillers } from "./catalogFillers/osm";
 import { esmFillers } from "./catalogFillers/esm";
 import { procurementCard, fieldServiceCard } from "./showcase/innovate";
 import { billingCard, bankingCard } from "./showcase/modernize";
+import { orderOrchestrationCard, assuranceCard, assetHubCard } from "./showcase/innovateOps";
+import { ledgerCard, batchCard, receivablesCard } from "./showcase/modernizeMainframe";
 
 const baseCatalog: CatalogCard[] = [
   // Hand-written showcase applications: listed first on every Innovate and Modernize page.
+  orderOrchestrationCard,
+  assetHubCard,
+  assuranceCard,
   procurementCard,
   fieldServiceCard,
+  ledgerCard,
+  batchCard,
+  receivablesCard,
   billingCard,
   bankingCard,
   {
@@ -520,8 +528,8 @@ export const PLATFORM_META: Record<PlatformKey, { name: string; tagline: string 
 
 
 
-const SHOWCASE_INNOVATE = [procurementCard.id, fieldServiceCard.id];
-const SHOWCASE_MODERNIZE = [billingCard.id, bankingCard.id];
+const SHOWCASE_INNOVATE = [orderOrchestrationCard.id, assetHubCard.id, assuranceCard.id, procurementCard.id, fieldServiceCard.id];
+const SHOWCASE_MODERNIZE = [ledgerCard.id, batchCard.id, receivablesCard.id, billingCard.id, bankingCard.id];
 const OSI_TOP = ["devsecops", "managed-service-ops", "finops", "product-lifecycle-management"];
 const ESI_TOP = ["telecom-rollout", "construct-os", "oil-gas", "product-lifecycle-management"];
 const ESM_TOP = ["contract-lifecycle-manager"];

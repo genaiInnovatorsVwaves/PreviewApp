@@ -3,6 +3,9 @@
  * Written from the application's own roles and records, so the card agrees with what is inside.
  */
 export const CARD_DETAIL: Record<string, string> = {
+  "service-order-orchestration": "Built for the Order Manager and the Fallout Analyst, it tracks service orders, their tasks and fallout cases from capture to the service going live, with holds and cancellations approved by the Head of Service Delivery.",
+  "service-assurance-aiops": "Operations Engineers and Incident Commanders work from one record of incidents, alerts and the services they affect, with production fixes approved by the Service Owner and every major incident reviewed.",
+  "asset-inventory-reconciliation": "The IT Asset Manager and each Asset Owner work from one reconciled record of assets, discovered devices and finance records, with write-offs approved by the Fixed Asset Accountant.",
   "procurement-vendor-management": "Built for the Requester and the Procurement Specialist, it tracks purchase requests, vendors and sourcing events from first entry to close, with sign-off by the Budget Owner at each approval.",
   "field-service-management": "It keeps work orders, sites and technicians in one place for the Dispatcher and the Field Technician, with approvals by the Field Operations Manager and a history of every change.",
   "ran": "It keeps programs, projects and sites in one place for the Program Manager and the Project Manager, with approvals by the Site Acquisition Specialist and a history of every change.",
@@ -173,6 +176,9 @@ export const CARD_DETAIL: Record<string, string> = {
   "esi-multi-site-rollout-planner": "It keeps metrics, data sources and dashboards in one place for the Data Analyst and the Business Lead, with approvals by the Chief Executive and a history of every change.",
   "esi-retainage-holdback-tracker": "The Financial Analyst and the Budget Owner work from a single record of budgets, cost centres and cost lines, while the Finance Controller approves and reports from the same data.",
   "billing-invoicing-modernization": "The documents cover invoices, customer accounts and rate plans end to end, with open questions settled by the Billing Analyst and the Collections Agent before any code is rebuilt.",
+  "general-ledger-mainframe": "The analysis documents how journals, ledgers and reconciliations are handled in the current COBOL, with each posting and allocation rule confirmed by the General Ledger Accountant and the Financial Controller before the rebuild.",
+  "batch-operations-mainframe": "The analysis documents every job, dependency and recovery step in the current JCL and schedules, with each one confirmed by the Batch Operator and the Application Support Engineer before the rebuild.",
+  "order-to-cash-mainframe": "The analysis documents how orders, invoices and payments are handled in the current COBOL, with each pricing, credit and collection rule confirmed by the Credit Controller and the Credit Manager before the rebuild.",
   "customer-accounts-loans-mainframe": "The analysis documents how loans, customers and accounts are handled in the current code, with each rule confirmed by the Branch Officer and the Credit Analyst before the rebuild.",
   "billing-rating-engine": "The documents cover rate Plans, invoices and roles end to end, with open questions settled by the Billing Analyst and the Collections Agent before any code is rebuilt.",
   "oss-inventory-service": "The analysis documents how network Assets, sites and roles are handled in the current code, with each rule confirmed by the Network Planner and the Site Engineer before the rebuild.",

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entroid (entroid.ai) — Menu Mind Graph</title>
+<style>
+  :root { --ink:#1d2430; --muted:#6b7385; --line:#c9d0dc; --bg:#f7f8fb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Poppins, system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); background:#fff; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; font-size:13px; color:var(--muted); }
+  #wrap { overflow:auto; padding:12px; }
+  svg { display:block; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  .link { fill:none; stroke:var(--line); stroke-width:1.6; }
+  .node rect { rx:8; ry:8; stroke-width:1.2; }
+  .node text { font-size:12px; dominant-baseline:middle; }
+  .root rect { fill:#1d2430; stroke:#1d2430; }
+  .root text { fill:#fff; font-weight:600; font-size:15px; }
+  .l1 rect { fill:#e8edff; stroke:#5a6fd6; }
+  .l1 text { fill:#24357a; font-weight:600; }
+  .l2 rect { fill:#eef8f1; stroke:#3f9a63; }
+  .l2 text { fill:#1f5a37; }
+  .l3 rect { fill:#fff7e8; stroke:#d99a2b; }
+  .l3 text { fill:#7a5314; }
+  .cta rect { fill:#ffe4e9; stroke:#d6456b; }
+  .cta text { fill:#8a1f3d; font-weight:600; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; padding:10px 24px; font-size:12px; color:var(--muted); }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-2px; border:1px solid; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Entroid — menu mind graph</h1>
+  <p>Source: https://www.entroid.ai/ (top navigation and its dropdowns, read on the live site)</p>
+</header>
+<div class="legend">
+  <span><span class="sw" style="background:#1d2430;border-color:#1d2430"></span>Site</span>
+  <span><span class="sw" style="background:#e8edff;border-color:#5a6fd6"></span>Top menu item</span>
+  <span><span class="sw" style="background:#eef8f1;border-color:#3f9a63"></span>Group / sub-section</span>
+  <span><span class="sw" style="background:#fff7e8;border-color:#d99a2b"></span>Page</span>
+  <span><span class="sw" style="background:#ffe4e9;border-color:#d6456b"></span>Call to action</span>
+</div>
+<div id="wrap"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+
+<script>
+const TREE = {
+  label: "Entroid", cls: "root", children: [
+    { label: "Home", cls: "l1", href: "/" },
+    { label: "Product", cls: "l1", children: [
+      { label: "Platform", cls: "l2", children: [
+        { label: "Intelligence Hub", cls: "l3", href: "/product/intelligence-hub" },
+        { label: "Corporate Drivers", cls: "l3", href: "/product/corporate-drivers" },
+        { label: "Trust, Governance & Assurance", cls: "l3", href: "/product/trust-governance-assurance" }
+      ]},
+      { label: "Functions", cls: "l2", children: [
+        { label: "Customers", cls: "l3", href: "/product/customers" },
+        { label: "People", cls: "l3", href: "/product/people" },
+        { label: "Supply Chain", cls: "l3", href: "/product/supply-chain" },
+        { label: "Operations", cls: "l3", href: "/product/operations" },
+        { label: "Finance", cls: "l3", href: "/product/finance" },
+        { label: "PMO", cls: "l3", href: "/product/pmo" },
+        { label: "IT & CyberSecurity", cls: "l3", href: "/product/it-cybersecurity" }
+      ]},
+      { label: "Engineering", cls: "l2", children: [
+        { label: "AI Foundry", cls: "l3", href: "/product/ai-foundry" },
+        { label: "Engineering Toolkits", cls: "l3", href: "/product/engineering-toolkits" },
+        { label: "Operations Toolkits", cls: "l3", href: "/product/operations-toolkits" }
+      ]}
+    ]},
+    { label: "Use Cases", cls: "l1", href: "/use-cases", children: [
+      { label: "Flagship use cases", cls: "l2", href: "/use-cases#flagship-use-cases" },
+      { label: "Across the enterprise", cls: "l2", href: "/use-cases#across-the-enterprise" }
+    ]},
+    { label: "Industries", cls: "l1", children: [
+      { label: "Telecom", cls: "l3", href: "/industries/telecom" },
+      { label: "Renewable", cls: "l3", href: "/industries/renewable" },
+      { label: "Wealth", cls: "l3", href: "/industries/wealth" },
+      { label: "EV", cls: "l3", href: "/industries/ev" },
+      { label: "Data Center", cls: "l3", href: "/industries/data-center" },
+      { label: "IoT", cls: "l3", href: "/industries/iot" },
+      { label: "Manufacturing", cls: "l3", href: "/industries/manufacturing" },
+      { label: "Construction", cls: "l3", href: "/industries/construction" },
+      { label: "Oil and Gas", cls: "l3", href: "/industries/oil-and-gas" },
+      { label: "ATM Rollout", cls: "l3", href: "/industries/atm-rollout" }
+    ]},
+    { label: "Resources", cls: "l1", children: [
+      { label: "Blogs", cls: "l3", href: "/resources/blogs" },
+      { label: "Videos (Coming Soon)", cls: "l3" },
+      { label: "FAQ", cls: "l3", href: "/resources/faq" },
+      { label: "Glossary", cls: "l3", href: "/resources/glossary" }
+    ]},
+    { label: "Why Us", cls: "l1", href: "/why-us", children: [
+      { label: "What sets it apart", cls: "l2", href: "/why-us#what-sets-it-apart" },
+      { label: "The founding team", cls: "l2", href: "/why-us#founding-team" },
+      { label: "How the platform is built", cls: "l2", href: "/why-us#how-its-built" }
+    ]},
+    { label: "Book a demo", cls: "cta", href: "/contact" }
+  ]
+};
+
+// Tidy left-to-right tree layout
+const NODE_H = 30, GAP_Y = 10, COL_W = 230, NODE_W = 190, PAD = 20;
+let row = 0;
+function layout(node, depth) {
+  node.depth = depth;
+  if (!node.children || node.children.length === 0) {
+    node.y = PAD + row * (NODE_H + GAP_Y);
+    row++;
+  } else {
+    node.children.forEach(c => layout(c, depth + 1));
+    const first = node.children[0].y, last = node.children[node.children.length - 1].y;
+    node.y = (first + last) / 2;
+  }
+  node.x = PAD + depth * COL_W;
+}
+layout(TREE, 0);
+
+const svg = document.getElementById("map");
+const NS = "http://www.w3.org/2000/svg";
+let maxX = 0, maxY = 0;
+const links = [], nodes = [];
+(function walk(n, parent) {
+  nodes.push(n);
+  maxX = Math.max(maxX, n.x + NODE_W);
+  maxY = Math.max(maxY, n.y + NODE_H);
+  if (parent) links.push([parent, n]);
+  (n.children || []).forEach(c => walk(c, n));
+})(TREE, null);
+
+svg.setAttribute("width", maxX + PAD);
+svg.setAttribute("height", maxY + PAD);
+svg.setAttribute("viewBox", `0 0 ${maxX + PAD} ${maxY + PAD}`);
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  parent.appendChild(e);
+  return e;
+}
+
+links.forEach(([p, c]) => {
+  const x1 = p.x + NODE_W, y1 = p.y + NODE_H / 2;
+  const x2 = c.x, y2 = c.y + NODE_H / 2;
+  const mx = (x1 + x2) / 2;
+  el("path", { class: "link", d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }, svg);
+});
+
+nodes.forEach(n => {
+  const g = el("g", { class: "node " + n.cls }, svg);
+  if (n.href) {
+    const a = el("a", { href: "https://www.entroid.ai" + n.href, target: "_blank" }, g);
+    el("rect", { x: n.x, y: n.y, width: NODE_W, height: NODE_H }, a);
+    const t = el("text", { x: n.x + 10, y: n.y + NODE_H / 2 }, a);
+    t.textContent = n.label;
+  } else {
+    el("rect", { x: n.x, y: n.y, width: NODE_W, height: NODE_H }, g);
+    const t = el("text", { x: n.x + 10, y: n.y + NODE_H / 2 }, g);
+    t.textContent = n.label;
+  }
+});
+</script>
+</body>
+</html>

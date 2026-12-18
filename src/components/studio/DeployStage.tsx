@@ -1,3 +1,4 @@
+import { securityReportsFor } from "../../lib/securityReports";
 import { useState } from "react";
 import { CircleCheck, Check, Rocket, ArrowDownUp, LayoutGrid, FileText, ShieldCheck, Package, Download } from "lucide-react";
 import type { AppData } from "../../data/types";
@@ -27,13 +28,13 @@ function pipelinesFor(d: AppData): { first: Pipeline; parallel: Pipeline[]; last
   return {
     first: {
       name: "Prepare the solution",
-      minutes: 1,
+      minutes: 4,
       steps: ["Resolve solution manifest", "Validate module dependencies", "Reserve namespace", ...entities.slice(0, 6).map((e) => `Register ${e} schema`), "Create solution record", "Bind identity realm", "Attach observability stack", "Publish solution version", "Notify platform registry"],
     },
     parallel: [
       {
         name: "Set up the application",
-        minutes: 2,
+        minutes: 17,
         steps: [
           "Create database",
           ...entities.map((e) => `Migrate ${e} table`),
@@ -53,13 +54,13 @@ function pipelinesFor(d: AppData): { first: Pipeline; parallel: Pipeline[]; last
       },
       {
         name: "Export the configuration",
-        minutes: 1,
+        minutes: 6,
         steps: ["Export menu structure", "Export screen definitions", `Export ${d.createData.workflows.length} workflows`, `Export ${d.createData.businessRules.length} business rules`, `Export ${d.createData.aiAgents.length} Code Singularity agents`, "Export notification templates", "Export SLA templates", "Export schedulers", "Package configuration bundle", "Sign bundle", "Upload to config store"],
       },
     ],
     last: {
       name: "Publish the user interface",
-      minutes: 2,
+      minutes: 9,
       steps: ["Install dependencies", "Build React bundle", "Run unit tests", "Upload static assets", "Invalidate CDN cache", "Register micro-frontend route", "Smoke test landing page"],
     },
   };
@@ -85,15 +86,25 @@ function Wires({ from, to }: { from: number; to: number }) {
   );
 }
 
-const PHASES = [
-  { label: "Configuration generated", seconds: 21 },
-  { label: "Code generated", seconds: 300 },
-  { label: "Deployed", seconds: 60 },
-];
+/**
+ * How long each step of a job took, in seconds, adding up exactly to the job's minutes. Builds, scans, tests and
+ * migrations take longest; registering and notifying are quick.
+ */
+function stepSeconds(job: Pipeline): number[] {
+  const weight = (st: string, k: number) =>
+    (/build|scan|test|migrate|seed|create database|run readiness|install dependencies|smoke/i.test(st) ? 6 : /push|upload|deploy|provision|export|apply|index/i.test(st) ? 3 : 1) + ((k * 7) % 5) / 4;
+  const w = job.steps.map(weight);
+  const sum = w.reduce((a, b) => a + b, 0);
+  const total = job.minutes * 60;
+  const out = w.map((x) => Math.max(1, Math.floor((x / sum) * total)));
+  out[out.indexOf(Math.max(...out))] += total - out.reduce((a, b) => a + b, 0);
+  return out;
+}
+const clock = (sec: number) => (sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, "0")}s`);
 
 function Generation({ data, released }: { data: AppData; released: boolean }) {
   const p = pipelinesFor(data);
-  const access: Pipeline = { name: "Apply access rules", minutes: 1, steps: data.createData.accessRoles.map((r) => `Apply the ${r.name} policy`) };
+  const access: Pipeline = { name: "Apply access rules", minutes: 8, steps: data.createData.accessRoles.map((r) => `Apply the ${r.name} policy`) };
   const stages: { name: string; jobs: Pipeline[] }[] = [
     { name: "Prepare", jobs: [p.first] },
     { name: "Build", jobs: p.parallel },
@@ -105,7 +116,13 @@ function Generation({ data, released }: { data: AppData; released: boolean }) {
   const [sel, setSel] = useState(all[0].name);
   const job = all.find((j) => j.name === sel) ?? all[0];
   const steps = all.reduce((n, x) => n + x.steps.length, 0);
-  const total = PHASES.reduce((n, x) => n + x.seconds, 0);
+  // The pipeline runs Prepare, then the Build jobs side by side, then Publish and Secure: the slowest Build job sets the pace.
+  const phases = [
+    { label: "Configuration generated", seconds: p.first.minutes * 60 },
+    { label: "Code built and tested", seconds: Math.max(...p.parallel.map((j) => j.minutes)) * 60 },
+    { label: "Deployed and secured", seconds: (p.last.minutes + access.minutes) * 60 },
+  ];
+  const total = phases.reduce((n, x) => n + x.seconds, 0);
   const time = (sec: number) => (sec < 60 ? `${sec} sec` : `${Math.round(sec / 60)} min`);
   const fact = (value: string, text: string) => (
     <div>
@@ -117,26 +134,36 @@ function Generation({ data, released }: { data: AppData; released: boolean }) {
     <div className="cx flex-1 overflow-y-auto" style={{ padding: "1rem 1.25rem 1.5rem", background: "var(--cx-surface)" }}>
       {/* The outcome */}
       <div className="vw-flex vw-items-center" style={{ gap: "2rem", flexWrap: "wrap", paddingBottom: "0.875rem" }}>
-        <div style={{ marginRight: "auto" }}>
+        <div style={{ marginRight: "auto", flex: "1 1 0", minWidth: "20rem" }}>
           <div className="vw-flex vw-items-center" style={{ gap: "0.5rem", fontSize: "1.0625rem", fontWeight: 600, color: "var(--cx-text)" }}>
             <CircleCheck className="size-5" style={{ color: "var(--cx-green)" }} />
             {released ? "Version 1.0 is live" : "Version 1.0 is ready to release"}
           </div>
-          <div style={{ marginTop: "0.125rem", fontSize: "0.8125rem", color: "var(--cx-text-2)" }}>{released ? "Released 30 Nov 2026, from approved requirements to a running application." : "Every step passed in the test environment. It goes live once the release is approved."}</div>
+          <div style={{ marginTop: "0.125rem", fontSize: "0.8125rem", color: "var(--cx-text-2)" }}>{released ? `Once the requirements and release were approved, the automated build and deploy took ${time(total)}.` : "Every step passed in the test environment. It goes live once the release is approved."}</div>
+          {released && (() => {
+            // The evidence a reviewer asks for: where it runs, which pipeline run and commit, who approved it, how to roll back.
+            const h = [...data.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+            const sponsor = data.createData.accessRoles.find((r) => /chief|head of|director/i.test(r.name))?.name ?? "business sponsor";
+            return (
+              <div className="cx-num" style={{ marginTop: "0.25rem", fontSize: "0.75rem", color: "var(--cx-text-3)" }}>
+                Production, EU West · pipeline run #{1400 + (h % 600)} · commit {(h >>> 4).toString(16).padStart(7, "0").slice(0, 7)} · release approved by the change board and the {sponsor} · one-step rollback to the previous version
+              </div>
+            );
+          })()}
         </div>
-        {fact(time(total), "start to live")}
+        {fact(time(total), "build and deploy pipeline")}
         {fact(String(steps), "steps run")}
         {fact("0", "steps failed")}
       </div>
 
       {/* Where the time went: one bar, split by phase */}
       <div className="vw-flex" style={{ gap: 3, height: "0.5rem", borderRadius: 999, overflow: "hidden" }}>
-        {PHASES.map((ph, k) => (
+        {phases.map((ph, k) => (
           <span key={ph.label} title={`${ph.label}: ${time(ph.seconds)}`} style={{ flex: Math.max(ph.seconds, 30), background: `color-mix(in srgb, var(--cx-brand) ${[45, 100, 70][k]}%, #fff)` }} />
         ))}
       </div>
       <div className="vw-flex" style={{ gap: "1.5rem", flexWrap: "wrap", margin: "0.5rem 0 1.25rem", fontSize: "0.8125rem", color: "var(--cx-text-2)" }}>
-        {PHASES.map((ph, k) => (
+        {phases.map((ph, k) => (
           <span key={ph.label} className="vw-flex vw-items-center" style={{ gap: "0.375rem" }}>
             <span style={{ width: 8, height: 8, borderRadius: 2, background: `color-mix(in srgb, var(--cx-brand) ${[45, 100, 70][k]}%, #fff)` }} />
             {ph.label}
@@ -197,7 +224,7 @@ function Generation({ data, released }: { data: AppData; released: boolean }) {
             <span className="cx-num shrink-0" style={{ width: "1.25rem", fontSize: "0.6875rem", color: "var(--cx-text-3)" }}>{String(k + 1).padStart(2, "0")}</span>
             <Check className="size-3.5 shrink-0" style={{ color: "var(--cx-green)" }} />
             <span style={{ flex: 1 }}>{st}</span>
-            <span className="cx-num shrink-0" style={{ fontSize: "0.75rem", color: "var(--cx-text-3)" }}>{((k * 7) % 19) + 2}s</span>
+            <span className="cx-num shrink-0" style={{ fontSize: "0.75rem", color: "var(--cx-text-3)" }}>{clock(stepSeconds(job)[k])}</span>
           </li>
         ))}
       </ol>
@@ -216,14 +243,15 @@ function Reports({ data }: { data: AppData }) {
       { name: "Product Requirements Document", detail: "PDF · written in Think", chip: ["Approved", "success"] },
       { name: "Feature Specification", detail: `${data.useCases.length} features · PDF`, chip: ["Approved", "success"] },
       { name: "Test Plan", detail: "Functional, validation and business-rule cases · PDF", chip: ["Approved", "success"] },
-      { name: "Service interface specification", detail: `${data.createData.endpoints.length} services`, chip: ["Generated", "info"] },
+      { name: "Service interface specification", detail: `${data.createData.endpoints.length} API endpoints`, chip: ["Generated", "info"] },
       { name: "Release notes", detail: "v1.0.0 · Markdown", chip: ["Generated", "info"] },
     ],
     security: [
-      { name: "Source code scan", detail: "0 critical · 0 high · 3 medium · 11 low", chip: ["Passed", "success"] },
-      { name: "Third-party library scan", detail: "0 critical · 1 high (patched) · 4 medium", chip: ["Passed", "success"] },
-      { name: "Container image scan", detail: `${svc}-api:1.0.0 · 0 critical · 0 high`, chip: ["Passed", "success"] },
-      { name: "Running application scan", detail: "2 medium findings on the sign-in page", chip: ["Review", "warning"] },
+      ...securityReportsFor(data).map((r): { name: string; detail: string; chip: [string, "success" | "warning"] } => ({
+        name: r.name,
+        detail: (["Critical", "High", "Medium", "Low"] as const).map((k) => `${r.counts[k]} ${k.toLowerCase()}`).join(" · ") + (r.result === "Review" ? ` · ${r.findings.filter((f) => f.status !== "Fixed").length} fix proposed` : ""),
+        chip: r.result === "Passed" ? ["Passed", "success"] : ["Review", "warning"],
+      })),
     ],
     artifacts: [
       { name: `${svc}-api:1.0.0`, detail: "Container image · 214 MB", chip: ["Published", "success"] },

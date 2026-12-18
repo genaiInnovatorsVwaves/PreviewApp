@@ -3,7 +3,8 @@ import { ArrowRight, ArrowLeft, ArrowLeftRight, Bell, Bot, Check, Eye, Filter, G
 import type { AppData } from "../../../data/types";
 import { autoBpmn } from "../../../data/blueprints/bpmn";
 import { BpmnDiagram, BpmnLegend } from "./BpmnDiagram";
-import { accessFor, areasFor, connectorsFor, ctasFor, formulasFor, schedulersFor, slasFor } from "../../../lib/studioData";
+import { accessFor, areasFor, connectorsFor, ctasFor, schedulersFor, slasFor } from "../../../lib/studioData";
+import { calculationsFor as formulasFor } from "../../../lib/studioDetail";
 
 /**
  * The Create sections, each drawn in the form that suits what it holds: a process as its diagram,
@@ -678,25 +679,13 @@ export function SchedulesView({ data }: { data: AppData }) {
       {hours.map((h) => <span key={h}>{h}</span>)}
     </span>
   );
-  const last = (t: string) => {
-    const ok = /no issues|completed/i.test(t);
-    return (
-      <span className="vw-flex vw-items-center" style={{ gap: "0.3125rem", fontSize: "0.75rem", color: "var(--cx-text-3)" }}>
-        <span className="shrink-0" style={{ width: 6, height: 6, borderRadius: 999, background: ok ? "var(--cx-green)" : "var(--cx-amber)" }} />
-        {t.split(",")[0]}
-      </span>
-    );
-  };
+
   return (
     <div className="vw-flex vw-flex-col flex-1" style={{ minHeight: 0, background: "var(--cx-canvas)" }}>
       <Bar>
         <Clock className="size-4" style={{ color: "var(--cx-text-3)" }} />
         <span style={{ fontSize: "0.8125rem", color: "var(--cx-text-2)" }}>
           <b className="cx-num" style={{ fontWeight: 500, color: "var(--cx-text)" }}>{jobs.length}</b> jobs run on their own, shown across one day. All times are UTC.
-        </span>
-        <span className="vw-flex vw-items-center" style={{ marginLeft: "auto", gap: "0.3125rem", fontSize: "0.75rem", color: "var(--cx-green)" }}>
-          <Check className="size-3.5" />
-          Every job ran clean last time
         </span>
       </Bar>
       <div className="flex-1 overflow-auto" style={{ minHeight: 0, padding: "1rem" }}>
@@ -714,7 +703,6 @@ export function SchedulesView({ data }: { data: AppData }) {
               {list.map((j) => (
                 <div key={j.name} title={j.does} style={{ padding: "0.375rem 0.625rem", borderRadius: "var(--cx-r)", border: "1px solid var(--cx-line)" }}>
                   <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--cx-text)" }}>{j.name.split(":")[0]}</div>
-                  {last(j.lastRun)}
                 </div>
               ))}
             </div>
@@ -743,7 +731,7 @@ export function SchedulesView({ data }: { data: AppData }) {
                       <span className="cx-num" style={{ fontSize: "0.6875rem", fontWeight: 500, color: "var(--cx-brand-text)", whiteSpace: "nowrap" }}>{t ? `${t[1]}:${t[2]}` : ""}{day ? `, ${day}s` : ""}</span>
                     </span>
                   </span>
-                  {last(j.lastRun)}
+                  <span />
                 </div>
               );
             })}

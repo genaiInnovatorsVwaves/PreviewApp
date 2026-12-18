@@ -19,6 +19,7 @@ import { scaleBlueprint } from "./scale";
 import type { Blueprint, BpEntity, BpField, BpRole } from "./blueprint";
 import { thinkConversation, createConversation, type ConversationContext } from "./conversation";
 import { buildFeatures, fieldCheck, fieldNote, roleFor } from "./detail";
+import { DECIDES, NOTES, OWNS, PERSONAL, SYSTEM_WRITTEN } from "./ownership";
 
 /**
  * Expands a domain blueprint into the full AppData for one catalog card. Everything is derived
@@ -44,6 +45,8 @@ function hash(s: string): number {
 const pick = <T,>(arr: T[], seed: string): T => arr[hash(seed) % arr.length];
 const APPROVAL = /approv|review|sign|accept|verif|authori|validat|certif|audit|qualif/i;
 
+const PERSON_LABEL = /^(owner|assignee|assigned to|approved by|approver|requested by|raised by|surveyor|technician|engineer|analyst|manager|account manager|facilitator|primary|backup|reviewer|signed off by|contact|requester|on call)$/i;
+
 const PEOPLE = ["Ananya Rao", "Daniel Okafor", "Mei Tanaka", "Lucas Ferreira", "Priya Nair", "Tomás Herrera", "Sara Lindqvist", "Omar Haddad", "Grace Mbeki", "Viktor Novák", "Leila Farouk", "James Whitfield"];
 const SLAS = ["4 hours", "8 business hours", "1 business day", "2 business days", "3 business days", "5 business days"];
 
@@ -61,7 +64,9 @@ function ddField(f: BpField, e: BpEntity, i: number): DataDictionaryField {
     case "ref":
       return { name: `${NAME}_ID`, type: "Reference", modifier: "FK", validation, description };
     case "money":
-      return { name: NAME, type: "Decimal", validation, analytics: "SUM", description };
+      return { name: NAME, type: "Money", validation: `${validation}, currency: USD`, analytics: "SUM", description };
+    case "enum":
+      return { name: NAME, type: "Enum", validation: `one of: ${f.options!.join(", ")}`, description };
     case "pct":
       return { name: NAME, type: "Decimal", validation, analytics: "AVG", description };
     case "num":
@@ -74,11 +79,15 @@ function ddField(f: BpField, e: BpEntity, i: number): DataDictionaryField {
     case "long":
       return { name: NAME, type: "Journal", validation, description };
     default:
-      return { name: NAME, type: "String", validation, description };
+      // A person is held as a link to the user, never as typed text.
+      return PERSON_LABEL.test(f.label)
+        ? { name: `${NAME}_USER_ID`, type: "Reference", modifier: "FK", validation, description: `${description} Links to the user, so the name stays right when it changes.` }
+        : { name: NAME, type: "String", validation, description };
   }
 }
 
-const THINK_TYPE: Record<string, string> = { text: "String", long: "Text", num: "Integer", money: "Decimal", pct: "Decimal", date: "Date", datetime: "DateTime", bool: "Boolean", enum: "Enum", ref: "Reference" };
+// MySQL column types, matching the data model in Create.
+const THINK_TYPE: Record<string, string> = { text: "VARCHAR(255)", long: "TEXT", num: "INT", money: "DECIMAL(19,4)", pct: "DECIMAL(5,2)", date: "DATE", datetime: "DATETIME(3)", bool: "TINYINT(1)", enum: "ENUM", ref: "BIGINT UNSIGNED" };
 
 function sampleValue(f: BpField, e: BpEntity, i: number, seed: string): string {
   const h = hash(`${seed}${f.label}${i}`);
@@ -127,19 +136,19 @@ export function expandBlueprint(card: CatalogCard, core: Blueprint): AppData {
     name: e.name,
     description: e.about,
     fields: [
-      { name: "id", type: "UUID", modifiers: ["Identifier", "Required"], notes: "Internal identifier. Never shown to users and never reused.", default: "auto-generated" },
-      { name: "code", type: "String", modifiers: ["Unique", "Required"], notes: `The reference people quote, for example ${code(e)}-2041. Issued in sequence and never changed.` },
+      { name: "id", type: "BIGINT UNSIGNED", modifiers: ["Identifier", "Required"], notes: "Internal identifier. Never shown to users and never reused.", default: "auto-generated" },
+      { name: "code", type: "VARCHAR(32)", modifiers: ["Unique", "Required"], notes: `The reference people quote, for example ${code(e)}-2041. Issued in sequence and never changed.` },
       ...e.fields.map((f, i) => ({
         name: camel(f.label) + (f.type === "ref" ? "Id" : ""),
         type: THINK_TYPE[f.type],
         modifiers: fieldCheck(f, i).startsWith("required") ? ["Required"] : [],
         notes: fieldNote(f, e),
       })),
-      ...(e.states.length ? [{ name: "status", type: "Enum", modifiers: ["Required"], notes: `Where the ${low(e.name)} is in its lifecycle: ${[...e.states, ...e.exits].join(", ")}. Changed only by a lifecycle action, never typed.`, default: e.states[0] },
-          { name: "owner", type: "Reference", modifiers: ["Required"], notes: "The person responsible for it now. Changes when the work is handed over." }] : []),
-      { name: "createdAt", type: "DateTime", modifiers: ["Required"], notes: "When it was first saved. Set by the system.", default: "current_timestamp" },
-      { name: "updatedAt", type: "DateTime", modifiers: ["Required"], notes: "When it last changed. Set by the system on every save.", default: "current_timestamp" },
-      { name: "version", type: "Integer", modifiers: ["Required"], notes: "Goes up by one on every save, so two people cannot overwrite each other's changes.", default: "1" },
+      ...(e.states.length ? [{ name: "status", type: "ENUM", modifiers: ["Required"], notes: `Where the ${low(e.name)} is in its lifecycle: ${[...e.states, ...e.exits].join(", ")}. Changed only by a lifecycle action, never typed.`, default: e.states[0] },
+          { name: "owner", type: "BIGINT UNSIGNED", modifiers: ["Required"], notes: "The person responsible for it now. Changes when the work is handed over." }] : []),
+      { name: "createdAt", type: "DATETIME(3)", modifiers: ["Required"], notes: "When it was first saved. Set by the system.", default: "current_timestamp" },
+      { name: "updatedAt", type: "DATETIME(3)", modifiers: ["Required"], notes: "When it last changed. Set by the system on every save.", default: "current_timestamp" },
+      { name: "version", type: "INT", modifiers: ["Required"], notes: "Goes up by one on every save, so two people cannot overwrite each other's changes.", default: "1" },
     ],
     relationships: [
       ...e.fields.filter((f) => f.type === "ref").map((f) => ({ name: f.ref!, description: `Each ${low(e.name)} belongs to one ${low(f.ref!)}` })),
@@ -170,7 +179,7 @@ export function expandBlueprint(card: CatalogCard, core: Blueprint): AppData {
 
   // ---------- Create: data model ----------
   const audit: DataDictionaryField[] = [
-    { name: "CUSTOMER_ID", type: "Integer", validation: "required", description: "The organisation the record belongs to. Every query filters on it, so one organisation never sees another's data." },
+    { name: "TENANT_ID", type: "Integer", validation: "required", description: "The organisation the record belongs to. Every query filters on it, so one organisation never sees another's data." },
     { name: "CREATED_TIME", type: "DateTime", validation: "set by the system", analytics: "CURRENT_TIMESTAMP", description: "When the record was first saved." },
     { name: "MODIFIED_TIME", type: "DateTime", validation: "set by the system", analytics: "CURRENT_TIMESTAMP", description: "When the record last changed." },
     { name: "CREATOR", type: "Reference", modifier: "FK", validation: "set by the system", description: "The user who created the record." },
@@ -186,8 +195,8 @@ export function expandBlueprint(card: CatalogCard, core: Blueprint): AppData {
         { name: "ID", type: "Integer" as const, modifier: "PK" as const, validation: "required, unique", description: "Internal identifier. Never shown to users and never reused." },
         { name: "CODE", type: "String" as const, modifier: "UK" as const, validation: "required, unique, maxLength: 32", description: `The reference people quote (${code(e)}-nnnn). Issued in sequence and never changed.` },
         ...e.fields.map((f, i) => ddField(f, e, i)),
-        ...(e.states.length ? [{ name: "STATUS", type: "String" as const, validation: `one of: ${[...e.states, ...e.exits].join(", ")}`, description: `Where the ${low(e.name)} is in its lifecycle. Changed only by a lifecycle action, never typed.` }] : []),
-        ...(e.states.length ? [{ name: "OWNER_ID", type: "Reference" as const, modifier: "FK" as const, validation: "required", description: "The person responsible for it now. Changes when the work is handed over." }] : []),
+        ...(e.states.length ? [{ name: "STATUS", type: "Enum" as const, validation: `one of: ${[...e.states, ...e.exits].join(", ")}`, description: `Where the ${low(e.name)} is in its lifecycle. Changed only by a lifecycle action, never typed.` }] : []),
+        ...(e.states.length && !e.fields.some((f) => /^owner$/i.test(f.label)) ? [{ name: "OWNER_ID", type: "Reference" as const, modifier: "FK" as const, validation: "required", description: "The person responsible for it now. Changes when the work is handed over." }] : []),
         ...audit,
       ],
     })),
@@ -300,19 +309,70 @@ export function expandBlueprint(card: CatalogCard, core: Blueprint): AppData {
   });
 
   // ---------- Create: access, rules, agents ----------
-  const accessRoles: AccessRole[] = bp.roles.map((r: BpRole) => ({
-    name: r.name,
-    description: r.does,
-    scope: r.level === "admin" ? "Everything in this application" : r.level === "viewer" ? "Read-only, all records" : r.level === "approver" ? "Records in their area, plus approvals" : "Records they own or are assigned",
-    permissions: ents.map((e) => ({
-      resource: e.plural,
-      create: r.level === "operator" || r.level === "admin",
-      read: true,
-      update: r.level === "operator" || r.level === "admin" || (r.level === "approver" && e.states.length > 0),
-      delete: r.level === "admin",
-      approve: (r.level === "approver" || r.level === "admin") && e.states.some((s) => APPROVAL.test(s)),
-    })),
-  }));
+  // Each role creates and edits only the records it owns and approves only what it decides: segregation of duties.
+  // Platform administrators look after users, settings and integrations, and read business records.
+  const coreNames = new Set(core.entities.map((e) => e.name));
+  const parentOf = (e: BpEntity) => core.entities.find((c) => e.name.startsWith(`${c.name} `))?.name;
+  const words = (t: string) => t.toLowerCase().split(/[^a-z]+/).filter(Boolean).map((w) => w.replace(/(ies)$/, "y").replace(/s$/, ""));
+  const named = (r: BpRole) => {
+    const said = new Set(words(r.does));
+    return core.entities.filter((e) => said.has(words(e.name).slice(-1)[0])).map((e) => e.name);
+  };
+  const ownsOf = (r: BpRole): Set<string> => {
+    if (OWNS[r.name]) return new Set(OWNS[r.name].filter((n) => ents.some((e) => e.name === n)));
+    if (r.level !== "operator") return new Set();
+    const n = named(r);
+    return new Set(n.length ? n : [main.name]);
+  };
+  const platformAdmin = (r: BpRole) => r.level === "admin" && !core.roles.some((c) => c.name === r.name);
+  const decidesOf = (r: BpRole): Set<string> => {
+    if (DECIDES[r.name]) return new Set(DECIDES[r.name].filter((n) => ents.some((e) => e.name === n)));
+    if ((r.level !== "approver" && r.level !== "admin") || platformAdmin(r)) return new Set();
+    const n = named(r).filter((x) => ents.find((e) => e.name === x)?.states.length);
+    return new Set(n.length ? n : ents.filter((e) => coreNames.has(e.name) && e.states.some((s) => APPROVAL.test(s))).map((e) => e.name));
+  };
+  const accessRoles: AccessRole[] = bp.roles.map((r: BpRole) => {
+    const owns = ownsOf(r);
+    const decides = decidesOf(r);
+    const admin = platformAdmin(r);
+    return {
+      name: r.name,
+      description: r.does,
+      scope: admin
+        ? "Users, settings and integrations; business records read-only"
+        : r.level === "viewer"
+          ? "Read-only, all records"
+          : r.level === "admin"
+            ? "Everything in this application, plus approvals above limit"
+            : r.level === "approver"
+              ? "Records in their area, plus approvals"
+              : "Records they own or are assigned",
+      permissions: ents.map((e) => {
+        const isCore = coreNames.has(e.name);
+        const parent = parentOf(e);
+        const isPlatform = !isCore && !parent;
+        const works = owns.has(e.name) || decides.has(e.name);
+        let create = false;
+        let update = false;
+        if (PERSONAL.test(e.plural)) create = update = true;
+        else if (parent && NOTES.test(e.plural)) create = update = r.level !== "viewer" && (owns.has(parent) || decides.has(parent));
+        else if (parent && SYSTEM_WRITTEN.test(e.plural)) create = update = false;
+        else if (isPlatform) create = update = admin || owns.has(e.name);
+        else {
+          create = owns.has(e.name);
+          update = works;
+        }
+        return {
+          resource: e.plural,
+          create,
+          read: true,
+          update,
+          delete: admin && isPlatform && !PERSONAL.test(e.plural),
+          approve: decides.has(e.name) && e.states.length > 0 && r.level !== "operator" && r.level !== "viewer",
+        };
+      }),
+    };
+  });
 
   const coreRules: BusinessRule[] = [
     ...(bp.rules ?? []),

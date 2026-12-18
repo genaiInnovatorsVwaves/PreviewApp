@@ -93,7 +93,7 @@ export const billingGaps: GapItem[] = [
   {
     gap: "The platform has been out of vendor support since 2019.",
     evidence: "Read from the build files: Java 6 and an application server that no longer receives security fixes.",
-    closedBy: "Rebuilt on Java 21 and a supported runtime. Every release is scanned, and an unsupported or vulnerable library blocks it.",
+    closedBy: "Rebuilt on Java 25 and a supported runtime. Every release is scanned, and an unsupported or vulnerable library blocks it.",
     via: [{ kind: "Security", name: "Third-party library scan" }],
     measure: { label: "Components in support", before: "None", target: "All", basis: "Checked by the library scan on each release." },
   },

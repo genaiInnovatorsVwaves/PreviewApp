@@ -141,7 +141,15 @@ export function scaleBlueprint(core: Blueprint): Scaled {
       A("Data Quality Monitor", second.name, "Checks new and changed records for missing, inconsistent or out-of-range values and lists what to fix"),
       A("Document Reader", `${main.name} attachment`, "Reads an uploaded file and fills in the matching fields for a person to confirm"),
       A("Integration Fault Explainer", "Integration message", "Reads a failed integration message and says in plain words what went wrong and what to do"),
-    ].filter((a) => !agentNames.has(low(a.name))),
+    ]
+      .filter((a) => !agentNames.has(low(a.name)))
+      // Only the general assistants this application has a use for: each application gets a different set.
+      .filter((a, k, list) => {
+        const h = [...main.name].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 11);
+        const keep = Math.min(list.length, 2 + (h % 4));
+        const order = list.map((_, x) => x).sort((x, y) => ((x * 7 + h) % 13) - ((y * 7 + h) % 13));
+        return order.slice(0, keep).includes(k);
+      }),
   ];
 
   // ---------------------------------------------------------------- Processes

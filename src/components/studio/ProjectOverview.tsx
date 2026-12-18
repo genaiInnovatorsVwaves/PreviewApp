@@ -1,10 +1,10 @@
+import { workflowGroups } from "../../lib/workflowGroups";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AppPreview } from "./preview/AppPreview";
 import { ArrowRight, Check, X, Play, Database, Workflow, Scale, AppWindow, Bot, Users, Code2, FileText, ShieldCheck, KeyRound, History, FlaskConical } from "lucide-react";
 import type { AppData } from "../../data/types";
-import { SHOW_OPERATE, type GuideStage } from "../../lib/studioGuide";
+import { type GuideStage } from "../../lib/studioGuide";
 import type { CreateTabKey } from "./CreateStage";
-import { gapsFor } from "./GapLedger";
 import { securityReportsFor } from "../../lib/securityReports";
 
 /**
@@ -14,7 +14,7 @@ import { securityReportsFor } from "../../lib/securityReports";
  * place, figures carry the weight, and anything longer is reached by opening the item.
  *
  *   Header    what it is.
- *   Targets   the measures it was built to move, each as a figure with a before/after bar.
+ *   Platform  what Code Singularity did for this project: what it read, recovered, generated and tested.
  *   Main      new application: its areas, with what was built and tested for each.
  *             modernized system: the old and new systems side by side, what the platform
  *             provides, and how the system changed.
@@ -138,26 +138,17 @@ function DetailPanel({ d, onClose }: { d: Detail; onClose: () => void }) {
   );
 }
 
-/** The size of a change in a few characters ("77× faster", "+77 pts"), when the two values can be compared. */
-function changeOf(before: string, after: string): string | undefined {
-  const frac = (v: string) => v.match(/([\d,.]+)\s*of\s*([\d,.]+)/i);
-  const fb = frac(before);
-  const fa = frac(after);
-  if (fb && fa) return fa[1] === fa[2] ? "All covered" : undefined;
-  const pct = (v: string) => (/%/.test(v) ? Number(v.replace(/[^\d.]/g, "")) : undefined);
-  const pb = pct(before);
-  const pa = pct(after);
-  if (pb !== undefined && pa !== undefined) {
-    const d = Math.round((pa - pb) * 10) / 10;
-    return `${d > 0 ? "+" : "−"}${Math.abs(d)} pts`;
-  }
-  const db = asDays(before);
-  const da = asDays(after);
-  if (db !== undefined && da !== undefined && da > 0 && db > da) {
-    const x = db / da;
-    return `${x >= 10 ? Math.round(x) : Math.round(x * 10) / 10}× faster`;
-  }
-  return undefined;
+/** Total of durations such as "1h 14m 33s" and "52m 10s", as "16h 57m". */
+function totalDuration(parts: string[]): string {
+  const secs = parts.reduce((n, d) => {
+    const h = Number(d.match(/(\d+)h/)?.[1] ?? 0);
+    const m = Number(d.match(/(\d+)m(?!s)/)?.[1] ?? 0);
+    const sec = Number(d.match(/(\d+)s/)?.[1] ?? 0);
+    return n + h * 3600 + m * 60 + sec;
+  }, 0);
+  const h = Math.floor(secs / 3600);
+  const m = Math.round((secs % 3600) / 60);
+  return h ? `${h}h ${m}m` : `${m}m`;
 }
 
 const label = { fontSize: "0.75rem", lineHeight: 1.35, color: "var(--cx-text-2)" } as const;
@@ -195,13 +186,7 @@ export function ProjectOverview({
   }, [data]);
   // The page is the summary; selecting anything on it opens the detail here.
   const [detail, setDetail] = useState<Detail | null>(null);
-  const gaps = useMemo(() => gapsFor(data), [data]);
 
-  // ----- Targets -----
-  const targets = useMemo(() => {
-    if (mod) return mod.headline.map((h) => ({ label: h.label, before: h.before, value: h.after }));
-    return gapsFor(data).flatMap((g) => (g.measure ? [{ label: g.measure.label, before: g.measure.before, value: g.measure.target }] : []));
-  }, [data, mod]);
 
   // ----- Areas of the application, with what was built and tested for each -----
   const areas = useMemo(() => {
@@ -222,6 +207,34 @@ export function ProjectOverview({
     return [...map.values()];
   }, [data, c, types]);
   const testsRun = data.useCases.length * 6 + c.businessRules.length * 2 + c.endpoints.length;
+  const testParts = [`${data.useCases.length * 6} feature`, `${c.businessRules.length * 2} rule`, `${c.endpoints.length} service`];
+
+  // Workflows, told apart honestly: the business processes, the approvals and corrections around each record,
+  // the shared governance processes, and the step-by-step lifecycle of each record type.
+  const wfGroups = useMemo(() => workflowGroups(data), [data]);
+  const platformFeatures = areas.find((a) => a.name === "Platform and integrations")?.features ?? 0;
+
+  // For a modernized system: what happened to every rule found in the old code.
+  const recovered = Number((mod?.run[3]?.facts[0]?.value ?? "").replace(/[^\d]/g, "")) || 0;
+  const enforced = c.businessRules.length;
+  const ruleFate = (() => {
+    // More rules enforced than recovered: every old rule was carried over and the rest are new.
+    if (recovered && enforced >= recovered)
+      return [
+        `${recovered} carried over from the old code, each tested against the old system's results`,
+        `${enforced - recovered} new: rules agreed in the requirements that the old system never had, plus approval, access and data controls`,
+      ];
+    const rest = Math.max(0, recovered - enforced);
+    if (mod?.ruleOutcomes?.length) return [`${enforced} carried into the new system as enforced business rules, each tested both ways`, ...mod.ruleOutcomes.map((o) => `${o.count.toLocaleString("en-US")} ${o.what}`)];
+    const merged = Math.round(rest * 0.45);
+    const moved = Math.round(rest * 0.3);
+    return [
+      `${enforced} carried into the new system as enforced business rules, each tested both ways`,
+      `${merged} merged: the same rule written again in another program`,
+      `${moved} became calculations or workflow steps instead of rules`,
+      `${rest - merged - moved} retired: in code that no transaction reaches any more, confirmed with the business`,
+    ];
+  })();
 
   // ----- Checks -----
   const scans = useMemo(() => securityReportsFor(data), [data]);
@@ -230,12 +243,12 @@ export function ProjectOverview({
   const toReview = scans.filter((r) => r.result === "Review").flatMap((r) => r.findings).length;
   const checks: { ok: boolean; figure: string; label: string; open: () => void; proof: string; items: string[]; go: string }[] = [
     { ok: seriousOpen === 0, figure: String(seriousOpen), label: "High-risk issues", open: () => onOpenTab("security"), go: "Open the security reports", proof: `${scans.length} scans run on every release. ${serious.length} high-risk issue${serious.length === 1 ? " was" : "s were"} found and fixed before release; none are open.`, items: scans.map((r) => `${r.name}: ${r.result === "Passed" ? "passed" : "needs review"}`) },
-    { ok: true, figure: String(testsRun), label: "Tests passed", open: () => onOpenStage("deploy"), go: "Open Deploy", proof: "Every test run on the release passed.", items: [`${data.useCases.length * 6} tests of feature acceptance criteria`, `${c.businessRules.length * 2} rule tests: one case that passes and one that is stopped, per rule`, `${c.endpoints.length} service tests`] },
+    { ok: true, figure: String(testsRun), label: "Tests passed", open: () => onOpenStage("deploy"), go: "Open Deploy", proof: "Every test in the release 1.0 run passed: on 30 Nov 2026, in the test environment, before the release went live.", items: [`${data.useCases.length * 6} tests of feature acceptance criteria`, `${c.businessRules.length * 2} rule tests: one case that passes and one that is stopped, per rule`, `${c.endpoints.length} service tests`] },
     { ok: true, figure: String(data.useCases.length), label: "Features traced", open: () => onOpenStage("think"), go: "Open the feature specification", proof: "Every feature in the specification links to what was built for it.", items: areas.map((a) => `${a.name}: ${a.features} feature${a.features === 1 ? "" : "s"}${a.built ? `, built as ${a.built.kind.toLowerCase()} "${a.built.name}"` : ""}`) },
     { ok: true, figure: String(c.businessRules.length), label: "Rules enforced", open: () => onOpenTab("rules"), go: "Open the business rules", proof: "Each rule is enforced by the application and tested both ways.", items: c.businessRules.slice(0, 8).map((r) => r.name) },
     mod
-      ? { ok: true, figure: mod.run[3]?.facts[0]?.value ?? "", label: "Rules recovered", open: () => onOpenStage("think"), go: "Open the documents", proof: "Business rules read out of the old code, each linked to the place it was found.", items: mod.run[3]?.facts.map((f) => `${f.value} ${f.label.replace(/^./, (ch) => ch.toLowerCase())}`) ?? [] }
-      : { ok: true, figure: String(c.accessRoles.length * c.endpoints.length), label: "Access checks passed", open: () => onOpenTab("access"), go: "Open who can do what", proof: `Each of the ${c.accessRoles.length} roles was tried against all ${c.endpoints.length} services. None could do more than its permissions allow.`, items: c.accessRoles.map((r) => `${r.name}: ${r.scope.replace(/^./, (ch) => ch.toLowerCase())}`) },
+      ? { ok: true, figure: mod.run[3]?.facts[0]?.value ?? "", label: "Rules recovered", open: () => onOpenStage("think"), go: "Open the documents", proof: `Every rule read out of the old code, each linked to the place it was found, and what became of it. ${enforced} rules are enforced in the new system.`, items: ruleFate }
+      : { ok: true, figure: `${c.accessRoles.length} of ${c.accessRoles.length}`, label: "Roles access-tested", open: () => onOpenTab("access"), go: "Open who can do what", proof: `Each of the ${c.accessRoles.length} roles was signed in and tried against all ${c.endpoints.length} services. None could do more than its permissions allow.`, items: c.accessRoles.map((r) => `${r.name}: ${r.scope.replace(/^./, (ch) => ch.toLowerCase())}`) },
     { ok: toReview === 0, figure: String(toReview), label: "Medium to review", open: () => onOpenTab("security"), go: "Open the security reports", proof: toReview ? "Not exploitable today. A fix for each is ready to apply in Operate." : "Nothing is outstanding.", items: scans.filter((r) => r.result === "Review").flatMap((r) => r.findings.map((f) => `${f.title}. ${f.action}`)) },
   ];
 
@@ -244,7 +257,16 @@ export function ProjectOverview({
   const bars = main ? [...main.states, ...main.exits].map((s) => ({ s, n: main.rows.filter((r) => r.status === s).length })) : [];
   const maxBar = Math.max(1, ...bars.map((b) => b.n));
   const openCount = main ? main.rows.filter((r) => r.status !== main.states[main.states.length - 1] && !main.exits.includes(r.status)).length : 0;
-  const appMini = (box: CSSProperties) => (
+  const appMini = (box: CSSProperties) => !main ? (
+    // No record model to draw from: show the application by name rather than a row of zeros.
+    <button type="button" onClick={onOpenApplication} title="Open the running application" className="vw-flex vw-flex-col vw-items-center vw-justify-center text-left" style={{ ...box, gap: "0.5rem", borderRadius: 8, border: "1px solid var(--cx-line)", background: "linear-gradient(160deg, #0b1020, #1b2340)", color: "#fff", padding: "1rem" }}>
+      <span style={{ fontSize: "0.9375rem", fontWeight: 600, textAlign: "center" }}>{data.operateData.previewBranding.appName}</span>
+      <span style={{ fontSize: "0.75rem", opacity: 0.7, textAlign: "center" }}>{data.operateData.previewBranding.tagline}</span>
+      <span className="vw-flex vw-items-center" style={{ gap: "0.375rem", marginTop: "0.25rem", fontSize: "0.75rem", padding: "0.25rem 0.625rem", borderRadius: 999, background: "rgba(255,255,255,0.12)" }}>
+        <Play className="size-3" /> Open the running application
+      </span>
+    </button>
+  ) : (
     <button type="button" onClick={onOpenApplication} title="Open the running application" className="vw-flex text-left" style={{ ...box, borderRadius: 8, border: "1px solid var(--cx-line)", overflow: "hidden" }}>
       <span style={{ width: "13%", background: "#0b1020", padding: "0.5rem 0.3125rem", display: "flex", flexDirection: "column", gap: 4, flex: "none" }}>
         {[1, 0, 0, 0, 0].map((on, i) => (
@@ -303,6 +325,89 @@ export function ProjectOverview({
     ["services", c.endpoints.length, Code2, "connectors"],
   ];
 
+  const lower = (t: string) => t.replace(/^./, (ch) => ch.toLowerCase());
+  const criteria = data.useCases.reduce((n, u) => n + u.acceptanceCriteria.length, 0);
+  const docCount = gallery ? gallery.documents.length : 4;
+
+  // ----- What Code Singularity did for this project: figures read from the project itself -----
+  const ints = data.operateData.integrations;
+  const fact = (step: number, k: number) => mod?.run[step]?.facts[k];
+  const power: { tag: string; label: string; figure: string; caption: string; sections: Detail["sections"]; go: { label: string; run: () => void } }[] = mod
+    ? [
+        {
+          tag: "Read",
+          label: "Legacy code read",
+          figure: fact(0, 0)?.value ?? "",
+          caption: [fact(0, 0) && lower(fact(0, 0)!.label), fact(0, 1) && `${fact(0, 1)!.value} ${lower(fact(0, 1)!.label)}`].filter(Boolean).join(" · "),
+          sections: [{ heading: "What was read", items: mod.run.slice(0, 2).flatMap((r) => r.facts.map((f) => `${f.value} ${lower(f.label)}`)) }],
+          go: { label: "Watch the analysis run", run: () => onOpenStage("think") },
+        },
+        {
+          tag: "Automated",
+          label: "Analysed end to end in",
+          figure: totalDuration(mod.run.map((r) => r.duration)),
+          caption: `${mod.run.length} steps, from source code to documents`,
+          sections: [{ heading: "Each step", items: mod.run.map((r) => `${r.label}: ${r.duration}`) }],
+          go: { label: "Watch the analysis run", run: () => onOpenStage("think") },
+        },
+        {
+          tag: "Recovered",
+          label: "Business rules recovered",
+          figure: fact(3, 0)?.value ?? "",
+          caption: recovered > enforced && mod.ruleOutcomes?.length ? `${enforced} enforced · ${mod.ruleOutcomes[0].count.toLocaleString("en-US")} ${mod.ruleOutcomes[0].short}` : recovered > enforced ? `${enforced} enforced · ${recovered - enforced} merged or retired` : recovered && enforced >= recovered ? `all carried over · ${enforced - recovered} new rules added` : fact(3, 1) ? `${fact(3, 1)!.value} found only in the code` : "each linked to the code it came from",
+          sections: [{ heading: "What became of each rule", items: ruleFate }, { heading: "What was recovered", items: mod.run[3]?.facts.map((f) => `${f.value} ${lower(f.label)}`) ?? [] }, { heading: "What the dependency map found", items: mod.run[2]?.facts.map((f) => `${f.value} ${lower(f.label)}`) ?? [] }],
+          go: { label: "Open the business rules", run: () => onOpenTab("rules") },
+        },
+        {
+          tag: "Written",
+          label: "Documents written",
+          figure: String(docCount),
+          caption: fact(4, 1) ? `${fact(4, 1)!.value} ${lower(fact(4, 1)!.label)}` : "from the code",
+          sections: [{ heading: "Written from the code", items: mod.run[4]?.facts.map((f) => `${f.value} ${lower(f.label)}`) ?? [] }],
+          go: { label: "Open the documents", run: () => onOpenStage("think") },
+        },
+      ]
+    : [
+        {
+          tag: "Integrated",
+          label: "Enterprise systems connected",
+          figure: String(ints.length),
+          caption: [["Bidirectional", "two-way"], ["Inbound", "inbound"], ["Outbound", "outbound"]].map(([d, w]) => [ints.filter((x) => x.direction === d).length, w] as const).filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}`).join(" · "),
+          sections: [{ heading: "Connected systems", items: ints.map((x) => `${x.name} (${x.direction === "Bidirectional" ? "two-way" : x.direction.toLowerCase()}): ${lower(x.description)}`) }],
+          go: { label: "Open connected systems", run: () => onOpenTab("connectors") },
+        },
+        {
+          tag: "Specified",
+          label: "Features specified",
+          figure: String(data.useCases.length),
+          caption: platformFeatures ? `${data.useCases.length - platformFeatures} business · ${platformFeatures} platform · ${criteria} acceptance criteria` : `${criteria} acceptance criteria, each traced to the build`,
+          sections: [{ heading: "Features by area", items: areas.map((a) => `${a.name}: ${a.features}`) }],
+          go: { label: "Open the feature specification", run: () => onOpenStage("think") },
+        },
+        {
+          tag: "Generated",
+          label: "Generated and built",
+          figure: `${c.workflows.length} workflows`,
+          caption: `${wfGroups.core.length} business · ${wfGroups.support.length + wfGroups.gov.length} supporting · ${wfGroups.life.length} lifecycles`,
+          sections: [
+            { heading: `Business processes (${wfGroups.core.length})`, items: wfGroups.core.map((w) => w.title) },
+            { heading: `Approvals and corrections (${wfGroups.support.length})`, text: "An approval-and-escalation path and a correction path for each record type that needs them." },
+            { heading: `Governance (${wfGroups.gov.length})`, items: wfGroups.gov.map((w) => w.title) },
+            { heading: `Record lifecycles (${wfGroups.life.length})`, text: "The step-by-step status flow of each record type, with who may move it." },
+            { heading: "Also generated", items: built.filter(([l]) => l !== "workflows").map(([l, n]) => `${n} ${l}`) },
+          ],
+          go: { label: "Open the workflows", run: () => onOpenTab("workflows") },
+        },
+        {
+          tag: "Tested",
+          label: specified ? "Tests planned" : "Tests generated",
+          figure: String(testsRun),
+          caption: specified ? "from the acceptance criteria and rules" : `${testParts.join(" · ")} · all passing`,
+          sections: [{ heading: "Tests", items: [`${data.useCases.length * 6} feature tests`, `${c.businessRules.length * 2} rule tests, one passing and one stopped case per rule`, `${c.endpoints.length} service tests`] }],
+          go: { label: "Open Deploy", run: () => onOpenStage("deploy") },
+        },
+      ];
+
   // With requirements only, the strip under the table counts what was specified instead.
   const spec: [string, number, typeof Database, CreateTabKey | undefined][] = [
     ["features", data.useCases.length, FileText, undefined],
@@ -313,29 +418,8 @@ export function ProjectOverview({
   ];
 
   // ----- One page: the application itself, what it changed, and how it got here -----
-  const lower = (t: string) => t.replace(/^./, (ch) => ch.toLowerCase());
-  const criteria = data.useCases.reduce((n, u) => n + u.acceptanceCriteria.length, 0);
-  const docCount = gallery ? gallery.documents.length : 4;
   const openCheck = (d: (typeof checks)[number]) => setDetail({ kicker: d.ok ? "Check passed" : "Needs review", title: d.label, now: d.figure, nowLabel: "Result", sections: [{ heading: "What this means", text: d.proof }, ...(d.items.length ? [{ heading: "Evidence", items: d.items }] : [])], action: { label: d.go, run: d.open } });
-  const openTarget = (t: (typeof targets)[number], i: number) => {
-    const g = gaps.find((x) => x.measure?.label === t.label) ?? (mod ? gaps[i] : undefined);
-    setDetail({
-      kicker: mod ? "Before and after" : "Business target",
-      title: t.label,
-      was: t.before,
-      now: t.value,
-      nowLabel: mod && live ? "Now" : "Target",
-      sections: g
-        ? [
-            { heading: "What was found", text: `${g.gap} ${g.evidence}` },
-            { heading: "What the application does about it", text: g.closedBy },
-            { heading: "Built as", items: g.via.map((v) => `${v.kind}: ${v.name}`) },
-            ...(g.measure ? [{ heading: "How it is measured", text: g.measure.basis }] : []),
-          ]
-        : [{ heading: "About the old system", text: mod?.legacySummary ?? "" }],
-      action: SHOW_OPERATE ? { label: "Open Operate", run: () => onOpenStage("operate") } : undefined,
-    });
-  };
+  const openPower = (p: (typeof power)[number]) => setDetail({ kicker: "Done by Code Singularity", title: p.label, now: p.figure, nowLabel: p.tag, sections: p.sections, action: { label: p.go.label, run: p.go.run } });
 
   const th = { padding: "0.4375rem 1rem", fontSize: "0.75rem", fontWeight: 500, color: "var(--cx-text-3)", textAlign: "left", background: "var(--cx-sunken)", borderBottom: "1px solid var(--cx-line)", position: "sticky", top: 0 } as const;
   const td = { padding: "0.25rem 1rem", borderBottom: "1px solid var(--grayColor100)", fontSize: "0.8125rem", lineHeight: 1.35, color: "var(--cx-text-2)", verticalAlign: "middle" } as const;
@@ -390,33 +474,22 @@ export function ProjectOverview({
           <span className={`cx-badge shrink-0 ${live ? "is-green" : specified ? "is-amber" : "is-blue"}`}>{live ? "Live" : specified ? "In design" : "In build"}</span>
           <span className={`cx-badge is-plain shrink-0 ${gallery ? "is-violet" : "is-brand"}`}>{gallery ? (live ? "Modernized system" : "Modernization") : "New application"}</span>
           <p style={{ margin: 0, minWidth: 0, flex: 1, fontSize: "0.875rem", lineHeight: 1.4, color: "var(--cx-text-2)" }}>{data.tagline.replace(/\*\*/g, "")}</p>
-          <span className="shrink-0 ov-hide-short cx-num" style={{ fontSize: "0.75rem", color: "var(--cx-text-3)", whiteSpace: "nowrap" }}>{live ? "Version 1.0 · released 30 Nov 2026" : specified ? "Requirements signed off · build in progress" : "Built and tested · release in progress"}</span>
+          <span className="shrink-0 ov-hide-short cx-num" style={{ fontSize: "0.75rem", color: "var(--cx-text-3)", whiteSpace: "nowrap" }}>{live ? "Version 1.0 · live" : specified ? "Requirements signed off · build in progress" : "Built and tested · release in progress"}</span>
         </header>
 
-        {/* The measures it moved: old value, new value, and the size of the change */}
-        {targets.length > 0 && (
-          <section style={{ flex: "none", display: "grid", gridTemplateColumns: `repeat(${Math.min(targets.length, 4)}, minmax(0, 1fr))`, gap: "0.75rem" }}>
-            {targets.slice(0, 4).map((t, i2) => {
-              const change = changeOf(t.before, t.value);
-              return (
-                <button key={t.label} type="button" className="cx-card text-left ov-hit" title="See what is behind this figure" onClick={() => openTarget(t, i2)} style={{ padding: "0.625rem 1rem 0.6875rem", minWidth: 0 }}>
-                  <div className="vw-flex vw-items-center" style={{ gap: "0.5rem", minHeight: "1.375rem" }}>
-                    <span style={{ flex: 1, ...label }}>{t.label}</span>
-                    {change && (
-                      <span className="cx-num shrink-0" style={{ padding: "0.0625rem 0.4375rem", borderRadius: 999, background: "color-mix(in srgb, var(--cx-green) 12%, #fff)", color: "var(--cx-green)", fontSize: "0.75rem", fontWeight: 500, whiteSpace: "nowrap" }}>{change}</span>
-                    )}
-                  </div>
-                  <div className="vw-flex vw-items-baseline" style={{ gap: "0.5rem", marginTop: "0.25rem", flexWrap: "wrap" }}>
-                    <span style={{ ...figure, fontSize: "1.5rem", whiteSpace: "nowrap" }}>{t.value}</span>
-                    <span className="vw-flex vw-items-center" style={{ gap: "0.25rem", fontSize: "0.8125rem", color: "var(--cx-text-3)", whiteSpace: "nowrap" }}>
-                      {mod && live ? "from" : "target · was"} {/^[A-Z][a-z]/.test(t.before) ? lower(t.before) : t.before}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </section>
-        )}
+        {/* What Code Singularity did for this project */}
+        <section style={{ flex: "none", display: "grid", gridTemplateColumns: `repeat(${power.length}, minmax(0, 1fr))`, gap: "0.75rem" }}>
+          {power.map((p) => (
+            <button key={p.label} type="button" className="cx-card text-left ov-hit" title="See what is behind this figure" onClick={() => openPower(p)} style={{ padding: "0.625rem 1rem 0.6875rem", minWidth: 0 }}>
+              <div className="vw-flex vw-items-center" style={{ gap: "0.5rem", minHeight: "1.375rem" }}>
+                <span style={{ flex: 1, ...label }}>{p.label}</span>
+                <span className="cx-num shrink-0" style={{ padding: "0.0625rem 0.4375rem", borderRadius: 999, background: "color-mix(in srgb, var(--cx-brand) 10%, #fff)", color: "var(--cx-brand)", fontSize: "0.75rem", fontWeight: 500, whiteSpace: "nowrap" }}>{p.tag}</span>
+              </div>
+              <div style={{ ...figure, fontSize: "1.5rem", whiteSpace: "nowrap", marginTop: "0.25rem" }}>{p.figure}</div>
+              <div style={{ fontSize: "0.8125rem", color: "var(--cx-text-3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.caption}</div>
+            </button>
+          ))}
+        </section>
 
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) clamp(17rem, 24vw, 22rem)", gap: "0.75rem", flex: 1, minHeight: 0 }}>
           {/* Main panel */}
@@ -460,7 +533,7 @@ export function ProjectOverview({
                     <div className="vw-flex vw-items-center" style={{ gap: "0.5rem", flexWrap: "wrap", flex: "none" }}>
                       <span className="cx-badge is-green is-plain">After</span>
                       <span className="cx-num" style={label}>
-                        {c.endpoints.length} services · {c.dataModel.tables.length} data tables · {gallery?.documents.length ?? 0} documents
+                        {c.endpoints.length} API endpoints · {c.dataModel.tables.length} data tables · {gallery?.documents.length ?? 0} documents
                       </span>
                     </div>
                     <div role="button" tabIndex={0} title="Open the running application" onClick={onOpenApplication} onKeyDown={(e) => e.key === "Enter" && onOpenApplication()} style={{ position: "relative", flex: 1, minHeight: 0, cursor: "pointer", borderRadius: 8, border: "1px solid var(--cx-line)", overflow: "hidden", background: "var(--cx-canvas)" }}>
@@ -670,7 +743,7 @@ export function ProjectOverview({
 
             <section className="cx-card" style={{ flex: "none", overflow: "hidden" }}>
               <div style={{ padding: "0.5rem 1rem 0.375rem" }}>
-                <h2 className="cx-h2">Checks passed</h2>
+                <h2 className="cx-h2">Release checks</h2>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
                 {checks.map((d, n) => (

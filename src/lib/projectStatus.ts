@@ -70,7 +70,7 @@ function hash(s: string): number {
 }
 
 /** Projects that are fully built and released, so the list agrees with what opening them shows. */
-const RELEASED = new Set(["procurement-vendor-management", "field-service-management", "billing-invoicing-modernization", "customer-accounts-loans-mainframe"]);
+const RELEASED = new Set(["procurement-vendor-management", "field-service-management", "billing-invoicing-modernization", "customer-accounts-loans-mainframe", "service-order-orchestration", "service-assurance-aiops", "asset-inventory-reconciliation", "general-ledger-mainframe", "batch-operations-mainframe", "order-to-cash-mainframe"]);
 
 export function projectProgress(card: CatalogCard): ProjectProgress {
   if (RELEASED.has(card.id)) return PROFILES[0];

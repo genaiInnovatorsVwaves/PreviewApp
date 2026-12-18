@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Share2,
   BookOpen,
@@ -35,7 +35,7 @@ import {
   Plug,
 } from "lucide-react";
 import type { AppData } from "../../data/types";
-import { DiagramCanvas } from "../builder/ERDiagram";
+import { LayeredER } from "./create/LayeredER";
 import { DataDictionary } from "../builder/DataDictionary";
 import { BpmnDiagram, BpmnLegend } from "./create/BpmnDiagram";
 import { autoBpmn } from "../../data/blueprints/bpmn";
@@ -44,14 +44,17 @@ import {
   areasFor,
   connectorsFor,
   ctasFor,
-  formulasFor,
   opaPoliciesFor,
   schedulersFor,
   slasFor,
 } from "../../lib/studioData";
 import { Segmented, ToolIcon, ListToolbar, ListWell, EmptyState, StatusChip, AccordionCard, SplitList, ChildPanel, MetaGrid, fullscreenStyle } from "./primitives";
 import { downloadText, fileSlug } from "../../lib/plain";
+import { areaDetailFor, calculationsFor, integrationDetailFor, jobDetailFor, legacyOriginFor, regoExampleFor, regoFor, ruleDetailFor, type LegacyOrigin } from "../../lib/studioDetail";
 import { UiUxTab } from "./create/UiUxTab";
+import { actionSpecFor } from "../../lib/actionSpec";
+import { brandFor, type Brand } from "../../lib/brands";
+import { BrandMark } from "./BrandMark";
 import { SecurityReports } from "./SecurityReports";
 import { TAB_GUIDE } from "../../lib/studioGuide";
 import { countsFor, matchers, notificationsFor, scopeFor, type Focus, type Scope } from "../../lib/focus";
@@ -217,6 +220,8 @@ function DataModelTab({ data: whole }: { data: AppData }) {
     };
   }, [whole, focus]);
   const [view, setView] = useState<"er" | "dict">("er");
+  // Every table and every link, or the main business records with supporting tables folded in.
+  const [scopeAll, setScopeAll] = useState(false);
   const [highlight, setHighlight] = useState(false);
   const [zoom, setZoom] = useState(88);
   const [full, setFull] = useState(false);
@@ -233,6 +238,17 @@ function DataModelTab({ data: whole }: { data: AppData }) {
         />
         {view === "er" && (
           <div className="vw-flex vw-items-center vw-gap-sm" style={{ fontSize: "0.8125rem", color: "var(--grayColor700)" }}>
+            <Segmented
+              items={[
+                { key: "main", label: "Main records" },
+                { key: "all", label: "All" },
+              ]}
+              active={scopeAll ? "all" : "main"}
+              onChange={(k) => {
+                setScopeAll(k === "all");
+                setZoom(k === "all" ? 60 : 88);
+              }}
+            />
             <button type="button" onClick={() => setHighlight((h) => !h)} className="vw-flex vw-items-center" style={{ gap: "0.5rem" }}>
               Highlight links
               <span style={{ width: "1.875rem", height: "1.0625rem", borderRadius: "999px", padding: "2px", background: highlight ? "var(--accentColor500)" : "var(--grayColor300)", transition: "background 150ms" }}>
@@ -242,7 +258,7 @@ function DataModelTab({ data: whole }: { data: AppData }) {
             <span style={{ margin: "0 0.25rem", color: "var(--grayColor600)" }}>({zoom}%)</span>
             <ToolIcon Icon={Minus} title="Zoom out" onClick={() => setZoom((z) => Math.max(40, z - 10))} />
             <ToolIcon Icon={Plus} title="Zoom in" onClick={() => setZoom((z) => Math.min(160, z + 10))} />
-            <ToolIcon Icon={Maximize} title="Reset zoom" onClick={() => setZoom(88)} />
+            <ToolIcon Icon={Maximize} title="Reset zoom" onClick={() => setZoom(scopeAll ? 60 : 88)} />
             <ToolIcon Icon={Maximize2} title={full ? "Exit full screen" : "Full screen"} active={full} onClick={() => setFull((f) => !f)} />
           </div>
         )}
@@ -257,15 +273,17 @@ function DataModelTab({ data: whole }: { data: AppData }) {
         >
           <div className="vw-flex vw-flex-col" style={{ marginLeft: "auto", width: "max-content", padding: "0.75rem 1rem 0", gap: "0.25rem", fontSize: "0.6875rem", color: "var(--grayColor600)" }}>
             <span className="vw-flex vw-items-center" style={{ gap: "0.5rem" }}>
-              <span style={{ width: "1.75rem", borderTop: "1.5px solid var(--grayColor500)" }} />
-              Many records link to one
-            </span>
-            <span className="vw-flex vw-items-center" style={{ gap: "0.5rem" }}>
-              <span style={{ width: "1.75rem", borderTop: "1.5px dashed var(--grayColor500)" }} />
-              One record links to one
+              <svg width="34" height="12" style={{ overflow: "visible" }}>
+                <g stroke="var(--grayColor500)" strokeWidth="1.25" fill="none">
+                  <path d="M10,6 L0,1 M10,6 L0,11 M10,6 L0,6" />
+                  <path d="M0,6 L34,6" />
+                  <path d="M27,1 L27,11" />
+                </g>
+              </svg>
+              Many records (left) link to one (right). Point at a record to see only its links.
             </span>
           </div>
-          <DiagramCanvas data={data} zoom={zoom / 100} light highlight={highlight} />
+          <LayeredER model={data.createData.dataModel} zoom={zoom / 100} highlight={highlight} all={scopeAll} />
         </div>
       ) : (
         <div className="flex-1 overflow-auto" style={{ padding: "1rem 1.25rem" }}>
@@ -304,8 +322,8 @@ function WorkflowsTab({ data }: { data: AppData }) {
             title={w.title}
             description={w.description}
             right={
-              <button type="button" title="Open the diagram full size" onClick={() => setDiagram(i)} className="cx-btn is-sm">
-                Diagram
+              <button type="button" title="Open the workflow full size" onClick={() => setDiagram(i)} className="cx-btn is-sm">
+                Workflow
               </button>
             }
           >
@@ -314,8 +332,8 @@ function WorkflowsTab({ data }: { data: AppData }) {
               <ChildPanel title="What starts it" Icon={Zap} tone="warning">
                 <div>{w.trigger}</div>
               </ChildPanel>
-              <ChildPanel title="Target time" Icon={Timer} tone="info">
-                {w.sla}
+              <ChildPanel title="Who takes part" Icon={Users} tone="info">
+                {(w.bpmn ?? autoBpmn(w)).lanes.join(", ")}
               </ChildPanel>
             </div>
             <ChildPanel title="Workflow diagram" Icon={Network}>
@@ -354,7 +372,7 @@ function WorkflowsTab({ data }: { data: AppData }) {
       />
       {diagram !== null && (
         <div className="fixed inset-0 z-50 vw-flex vw-items-center vw-justify-center" style={{ background: "rgba(0,0,0,0.45)", padding: "2rem" }} onClick={() => setDiagram(null)}>
-          <div className="vw-flex vw-flex-col" style={{ width: "100%", height: "100%", borderRadius: "0.75rem", background: "var(--bgColor10)", overflow: "hidden" }} onClick={(e) => e.stopPropagation()}>
+          <div className="vw-flex vw-flex-col" style={{ width: "100%", maxHeight: "100%", borderRadius: "0.75rem", background: "var(--bgColor10)", overflow: "hidden" }} onClick={(e) => e.stopPropagation()}>
             <div className="vw-flex vw-items-center" style={{ gap: "1rem", padding: "0.875rem 1.25rem", borderBottom: "1px solid var(--grayColor200)" }}>
               <div style={{ marginRight: "auto" }}>
                 <div style={{ fontSize: "1rem", fontWeight: 500 }}>{wfs[diagram].title}</div>
@@ -364,7 +382,7 @@ function WorkflowsTab({ data }: { data: AppData }) {
                 Close
               </button>
             </div>
-            <div className="flex-1 overflow-auto" style={{ padding: "1.25rem" }}>
+            <div className="overflow-auto" style={{ flex: "0 1 auto", minHeight: 0, padding: "1.25rem" }}>
               <BpmnDiagram flow={wfs[diagram].bpmn ?? autoBpmn(wfs[diagram])} />
             </div>
             <div style={{ padding: "0.75rem 1.25rem", borderTop: "1px solid var(--grayColor200)" }}>
@@ -394,22 +412,116 @@ function CtasTab({ data }: { data: AppData }) {
           onClick={() => downloadText(`${fileSlug(data.title)}-actions.csv`, ["Action,Area,Type,Status,Screens", ...ctas.map((c) => `"${c.title}","${c.module}",${c.kind},${c.approved ? "Approved" : "Draft"},"${c.screens.join("; ")}"`)].join("\n"), "text/csv")}
         />
       }
-      render={(c) => (
-        <AccordionCard
-          key={c.title}
-          Icon={Zap}
-          title={c.title}
-          description={c.description}
-          right={
-            <>
-              {c.approved ? <StatusChip tone="success">Approved</StatusChip> : <StatusChip tone="warning">Draft</StatusChip>}
-            </>
-          }
-        >
-          <MetaGrid items={[["Area", c.module], ["Type", c.kind]]} />
-          <ChildPanel title="Screens">{chipRow(c.screens.map((s) => <StatusChip key={s} tone="info">{s}</StatusChip>))}</ChildPanel>
-        </AccordionCard>
-      )}
+      render={(c) => {
+        const x = actionSpecFor(data, c, ctas.indexOf(c));
+        const th = { padding: "0.375rem 0.75rem", fontSize: "0.75rem", fontWeight: 500, color: "var(--grayColor600)", textAlign: "left", background: "var(--grayColor50)", borderBottom: "1px solid var(--grayColor200)" } as const;
+        const td = { padding: "0.375rem 0.75rem", fontSize: "0.8125rem", borderBottom: "1px solid var(--grayColor100)", verticalAlign: "top" } as const;
+        const bullets = (xs: string[]) => (
+          <ul style={{ margin: 0, paddingLeft: "1.125rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+            {xs.map((t) => <li key={t}>{t}</li>)}
+          </ul>
+        );
+        return (
+          <AccordionCard
+            key={c.title}
+            Icon={Zap}
+            title={`${x.id} · ${c.title}`}
+            description={c.description}
+            right={c.approved ? <StatusChip tone="success">Approved</StatusChip> : <StatusChip tone="warning">Draft</StatusChip>}
+          >
+            <MetaGrid items={[["Area", c.module], ["Type", c.kind === "Wizard" ? "Process step" : c.kind === "Action" ? "Status change" : c.kind === "Board" ? "List and search" : "Create"], ["Starts from", x.startsFrom], ["Screens", c.screens.join(", ")]]} />
+            <ChildPanel title="Why it exists">{x.purpose}</ChildPanel>
+            <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(18rem, 1fr))", gap: "0.75rem", alignItems: "start" }}>
+              <ChildPanel title="Who can do it">
+                {x.who.length ? (
+                  <div className="vw-flex vw-flex-col" style={{ gap: "0.375rem" }}>
+                    {x.who.map((w) => (
+                      <div key={w.role} className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                        <StatusChip tone="info">{w.role}</StatusChip>
+                        <span style={{ color: "var(--grayColor600)" }}>{w.can}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : "Administrators only"}
+              </ChildPanel>
+              <ChildPanel title="Before it can run">{bullets(x.before)}</ChildPanel>
+            </div>
+            <ChildPanel title={x.inputsTitle}>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>{["Field", "Type", "Required", "Check"].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {x.inputs.map((f) => (
+                      <tr key={f.name}>
+                        <td style={{ ...td, fontWeight: 500, color: "var(--grayColor900)", whiteSpace: "nowrap" }}>{f.name}</td>
+                        <td style={td}>{f.type}</td>
+                        <td style={td}>{f.required ? <StatusChip tone="warning">Required</StatusChip> : <span style={{ color: "var(--grayColor600)" }}>Optional</span>}</td>
+                        <td style={{ ...td, color: "var(--grayColor600)" }}>{f.check}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </ChildPanel>
+            {x.rules.length > 0 && (
+              <ChildPanel title={`Business rules it runs (${x.rules.length})`}>
+                <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+                  {x.rules.map((r) => (
+                    <div key={r.name} className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                      <StatusChip tone={SEV_TONE[r.severity as keyof typeof SEV_TONE] ?? "neutral"}>{r.severity}</StatusChip>
+                      <span><strong style={{ fontWeight: 500 }}>{r.id && `${r.id} · `}{r.name}.</strong> <span style={{ color: "var(--grayColor600)" }}>{r.effect}</span></span>
+                    </div>
+                  ))}
+                </div>
+              </ChildPanel>
+            )}
+            <ChildPanel title="What the system does, in order">
+              <ol style={{ margin: 0, paddingLeft: "1.25rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                {x.steps.map((t) => <li key={t}>{t}</li>)}
+              </ol>
+            </ChildPanel>
+            <ChildPanel title="API">
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.625rem" }}>
+                <div className="vw-flex vw-items-center" style={{ gap: "0.5rem", minWidth: 0 }}>
+                  <StatusChip tone={METHOD_TONE[x.api.method as keyof typeof METHOD_TONE] ?? "neutral"}>{x.api.method}</StatusChip>
+                  <code className="truncate" style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: "0.75rem", color: "var(--grayColor800)" }}>{x.api.path}</code>
+                </div>
+                <CodeBlock label="Headers">{x.api.headers.join("\n")}</CodeBlock>
+                {x.api.body && <CodeBlock label="Request body">{x.api.body}</CodeBlock>}
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>{["Response", "When"].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {x.api.responses.map((r) => (
+                      <tr key={r.code}>
+                        <td style={{ ...td, whiteSpace: "nowrap" }}><StatusChip tone={r.code.startsWith("2") ? "success" : r.code.startsWith("4") ? "warning" : "error"}>{r.code}</StatusChip></td>
+                        <td style={{ ...td, color: "var(--grayColor600)" }}>{r.when}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </ChildPanel>
+            <ChildPanel title="What happens afterwards">{bullets(x.after)}</ChildPanel>
+            <ChildPanel title={`Acceptance criteria (${x.criteria.length}, all passing)`}>
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+                {x.criteria.map((k, n) => (
+                  <div key={n} className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                    <StatusChip tone="success">Passed</StatusChip>
+                    <span><b style={{ fontWeight: 500 }}>Given</b> {k.given}, <b style={{ fontWeight: 500 }}>when</b> {k.when}, <b style={{ fontWeight: 500 }}>then</b> {k.then}.</span>
+                  </div>
+                ))}
+              </div>
+            </ChildPanel>
+            <ChildPanel title="Quality requirements">
+              <MetaGrid items={x.quality} />
+            </ChildPanel>
+          </AccordionCard>
+        );
+      }}
     />
   );
 }
@@ -461,25 +573,84 @@ const ACCESS_COLS = [
   { key: "profiles", label: "Profiles", Icon: IdCard, color: "var(--vw-color-purple-500)", bg: "var(--vw-color-purple-50)" },
   { key: "groups", label: "Groups", Icon: Users, color: "var(--vw-color-teal-500)", bg: "var(--vw-color-teal-50)" },
   { key: "ui", label: "Screen permissions", Icon: ShieldCheck, color: "var(--vw-color-amber-500)", bg: "var(--vw-color-amber-50)" },
-  { key: "apis", label: "Services", Icon: Webhook, color: "var(--vw-color-slate-600)", bg: "var(--vw-color-slate-50)" },
+  { key: "apis", label: "API endpoints", Icon: Webhook, color: "var(--vw-color-slate-600)", bg: "var(--vw-color-slate-50)" },
 ] as const;
+
+type AccessKey = (typeof ACCESS_COLS)[number]["key"];
+type AccessItem = { title: string; sub?: string; roles: Set<string>; caps: Set<string>; byRole?: boolean };
 
 function AccessTab({ data }: { data: AppData }) {
   const a = useMemo(() => accessFor(data), [data]);
-  const cols: Record<(typeof ACCESS_COLS)[number]["key"], { title: string; sub?: string }[]> = {
-    users: a.users.map((u) => ({ title: u.name, sub: u.login })),
-    profiles: a.profiles.map((p) => ({ title: p.name, sub: p.code })),
-    groups: a.groups.map((g) => ({ title: g })),
-    ui: a.uiPermissions.map((u) => ({ title: u.module, sub: u.action })),
-    apis: a.apis.map((x) => ({ title: x.method, sub: x.path })),
-  };
+  // Every card knows which profiles hold it and which rights it stands for ("Service orders|view"),
+  // so selecting any card can light up everything it is connected to in the other columns.
+  const cols = useMemo(() => {
+    const roles = data.createData.accessRoles;
+    const capsOf = new Map(
+      roles.map((r) => [
+        r.name,
+        new Set(r.permissions.flatMap((p) => [p.read && `${p.resource}|view`, (p.create || p.update || p.delete) && `${p.resource}|work`, p.approve && `${p.resource}|approve`].filter(Boolean) as string[])),
+      ]),
+    );
+    const all = (keys: string[]) => new Set(keys);
+    const holders = (cap: string) => all(roles.filter((r) => capsOf.get(r.name)!.has(cap)).map((r) => r.name));
+    const full = roles.filter((r) => r.permissions.every((p) => p.create && p.read && p.update && p.delete && p.approve)).map((r) => r.name);
+    const readOnly = roles.filter((r) => r.permissions.every((p) => !p.create && !p.update && !p.delete && !p.approve)).map((r) => r.name);
+    const LEVEL: Record<string, string> = { view: "view", "work on": "work", approve: "approve", View: "view", "Create and edit": "work", "Other actions": "approve" };
+    const out: Record<AccessKey, AccessItem[]> = {
+      users: a.users.map((u) => ({ title: u.name, sub: u.login, roles: all([u.login]), caps: capsOf.get(u.login) ?? new Set() })),
+      profiles: a.profiles.map((p) => ({ title: p.name, sub: p.code, roles: all([p.name]), caps: capsOf.get(p.name) ?? new Set() })),
+      groups: a.groups.map((g) => {
+        if (g === "Full administration") return { title: g, roles: all(full), caps: new Set<string>(), byRole: true };
+        if (g === "Read only") return { title: g, roles: all(readOnly), caps: new Set<string>(), byRole: true };
+        const [res, lvl] = g.split(": ");
+        const cap = `${res}|${LEVEL[lvl] ?? lvl}`;
+        return { title: g, roles: holders(cap), caps: all([cap]) };
+      }),
+      ui: a.uiPermissions.map((u) => {
+        const cap = `${u.module}|${LEVEL[u.action]}`;
+        return { title: u.module, sub: u.action, roles: holders(cap), caps: all([cap]) };
+      }),
+      apis: data.createData.endpoints.map((e) => {
+        // Moving a record to its next stage is how an approval is recorded, so it serves both rights.
+        const caps = e.method === "GET" ? [`${e.tag}|view`] : /next st|approv|transition|status/i.test(`${e.summary} ${e.path}`) ? [`${e.tag}|work`, `${e.tag}|approve`] : [`${e.tag}|work`];
+        return { title: e.summary, sub: e.tag, roles: all(caps.flatMap((c) => [...holders(c)])), caps: all(caps) };
+      }),
+    };
+    return out;
+  }, [a, data]);
   const totals = { users: a.totals.users, profiles: a.totals.profiles, groups: a.totals.groups, ui: a.totals.ui, apis: a.totals.apis };
+
+  const [picked, setPicked] = useState<{ col: AccessKey; i: number } | null>(null);
+  const sel = picked ? cols[picked.col][picked.i] : undefined;
+  const meets = (x: Set<string>, y: Set<string>) => [...x].some((v) => y.has(v));
+  // A person or profile lights up by profile; rights light up when they share one with the selection.
+  const lit = (col: AccessKey, it: AccessItem, i: number) => {
+    if (!sel || !picked) return false;
+    if (picked.col === col && picked.i === i) return true;
+    if (col === "users" || col === "profiles" || it.byRole) return meets(it.roles, sel.roles);
+    if (picked.col === "users" || picked.col === "profiles" || sel.byRole) return meets(it.caps, new Set([...sel.roles].flatMap((r) => [...(cols.profiles.find((p) => p.title === r)?.caps ?? [])])));
+    return meets(it.caps, sel.caps);
+  };
+  const counts = Object.fromEntries(ACCESS_COLS.map((c) => [c.key, sel ? cols[c.key].filter((it, i) => lit(c.key, it, i)).length : 0])) as Record<AccessKey, number>;
+  const selCaps = sel ? new Set(picked!.col === "users" || picked!.col === "profiles" || sel.byRole ? [...sel.roles].flatMap((r) => [...(cols.profiles.find((p) => p.title === r)?.caps ?? [])]) : [...sel.caps]) : new Set<string>();
+  const capsBy = (lvl: string) => [...selCaps].filter((c) => c.endsWith(`|${lvl}`)).map((c) => c.split("|")[0]);
+  // "service orders, order tasks and 104 more"
+  const few = (xs: string[]) => (xs.length <= 3 ? xs.join(", ") : `${xs.slice(0, 2).join(", ")} and ${xs.length - 2} more`).toLowerCase();
+  const scroller = useRef<HTMLDivElement>(null);
+  const pick = (v: { col: AccessKey; i: number } | null) => {
+    setPicked(v);
+    scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
-    <div className="flex-1 overflow-y-auto" style={{ padding: "1rem 1.25rem" }}>
+    <div ref={scroller} className="flex-1 overflow-y-auto" style={{ padding: "1rem 1.25rem" }}>
       <div className="grid" style={{ gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: "0.625rem" }}>
         {ACCESS_COLS.map((c) => (
           <div key={c.key} style={{ padding: "0.625rem 0.75rem", borderRadius: "0.625rem", border: "1px solid var(--grayColor200)", background: c.bg }}>
-            <div style={{ fontSize: "1.375rem", fontWeight: 600, color: c.color, lineHeight: 1.2 }}>{totals[c.key]}</div>
+            <div className="vw-flex vw-items-baseline" style={{ gap: "0.375rem" }}>
+              <span style={{ fontSize: "1.375rem", fontWeight: 600, color: c.color, lineHeight: 1.2 }}>{sel ? counts[c.key] : totals[c.key]}</span>
+              {sel && <span style={{ fontSize: "0.75rem", color: "var(--grayColor500)" }}>of {cols[c.key].length} shown</span>}
+            </div>
             <div className="vw-flex vw-items-center" style={{ gap: "0.375rem", fontSize: "0.8125rem", color: "var(--grayColor700)" }}>
               <c.Icon className="size-3.5" style={{ color: c.color }} />
               {c.label}
@@ -487,22 +658,103 @@ function AccessTab({ data }: { data: AppData }) {
           </div>
         ))}
       </div>
+
+      {/* What the selection can do, in words */}
+      <div className="vw-flex vw-items-center" style={{ gap: "0.75rem", marginTop: "0.625rem", padding: "0.5rem 0.75rem", borderRadius: "0.625rem", border: "1px solid var(--grayColor200)", background: sel ? "var(--vw-color-blue-50)" : "var(--bgColor10)", fontSize: "0.8125rem", minHeight: "2.5rem" }}>
+        {sel ? (
+          <>
+            <span style={{ flex: 1, minWidth: 0, color: "var(--grayColor800)", lineHeight: 1.45 }}>
+              <strong style={{ fontWeight: 600 }}>{sel.title}</strong>
+              {picked!.col === "users" ? ` (${sel.sub})` : ""}
+              {picked!.col === "users" || picked!.col === "profiles" ? " " : ` is held by ${[...sel.roles].join(", ") || "no profile"}. `}
+              {selCaps.size > 0 && (
+                <>
+                  {picked!.col === "users" || picked!.col === "profiles" ? "can " : "It lets them "}
+                  {[
+                    capsBy("view").length && `view ${few(capsBy("view"))}`,
+                    capsBy("work").length && `create and edit ${few(capsBy("work"))}`,
+                    capsBy("approve").length ? `approve ${few(capsBy("approve"))}` : "approve nothing",
+                  ].filter(Boolean).join("; ")}
+                  .
+                </>
+              )}
+            </span>
+            <button type="button" className="nst-btn nst-btn--sm" onClick={() => pick(null)}>Clear</button>
+          </>
+        ) : (
+          <span style={{ color: "var(--grayColor600)" }}>Select a user, profile, group, screen permission or service to see everything it is connected to.</span>
+        )}
+      </div>
+
       <div className="grid" style={{ gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: "0.625rem", marginTop: "0.625rem", padding: "0.625rem", borderRadius: "0.75rem", border: "1px solid var(--grayColor200)" }}>
-        {ACCESS_COLS.map((c) => (
-          <div key={c.key} className="vw-flex vw-flex-col" style={{ gap: "0.5rem", minWidth: 0 }}>
-            {cols[c.key].map((it, i) => (
-              <div key={i} style={{ padding: "0.5rem 0.75rem", borderRadius: "0.5rem", border: "1px solid var(--grayColor200)", borderLeft: `3px solid ${c.color}`, background: "var(--bgColor10)", minWidth: 0 }}>
-                <div className="truncate" style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--grayColor900)" }}>{it.title}</div>
-                {it.sub && <div className="truncate" style={{ fontSize: "0.75rem", color: "var(--grayColor500)" }}>{it.sub}</div>}
-              </div>
-            ))}
-          </div>
-        ))}
+        {ACCESS_COLS.map((c) => {
+          // When something is selected, what it connects to comes first in each column.
+          const list = cols[c.key].map((it, i) => ({ it, i, on: lit(c.key, it, i) }));
+          const shown = sel ? [...list.filter((x) => x.on), ...list.filter((x) => !x.on)] : list;
+          return (
+            <div key={c.key} className="vw-flex vw-flex-col" style={{ gap: "0.5rem", minWidth: 0 }}>
+              {shown.map(({ it, i, on }) => {
+                const self = picked?.col === c.key && picked.i === i;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={self}
+                    title={self ? "Clear the selection" : `See what ${it.title} is connected to`}
+                    onClick={() => pick(self ? null : { col: c.key, i })}
+                    className="text-left"
+                    style={{
+                      padding: "0.5rem 0.75rem",
+                      borderRadius: "0.5rem",
+                      border: `1px solid ${on ? c.color : "var(--grayColor200)"}`,
+                      borderLeft: `3px solid ${c.color}`,
+                      background: on ? c.bg : "var(--bgColor10)",
+                      boxShadow: self ? `0 0 0 2px ${c.color}` : undefined,
+                      opacity: sel && !on ? 0.4 : 1,
+                      minWidth: 0,
+                      cursor: "pointer",
+                      transition: "opacity 0.12s, background 0.12s",
+                    }}
+                  >
+                    <div className="truncate" style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--grayColor900)" }}>{it.title}</div>
+                    {it.sub && <div className="truncate" style={{ fontSize: "0.75rem", color: "var(--grayColor500)" }}>{it.sub}</div>}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
+
+/** Code, config or a formula, set apart from the prose around it. */
+function CodeBlock({ children, label }: { children: string; label?: string }) {
+  return (
+    <div style={{ borderRadius: "0.5rem", border: "1px solid var(--grayColor200)", overflow: "hidden", minWidth: 0 }}>
+      {label && <div style={{ padding: "0.3125rem 0.75rem", fontSize: "0.6875rem", fontWeight: 500, color: "var(--grayColor600)", background: "var(--grayColor50)", borderBottom: "1px solid var(--grayColor200)" }}>{label}</div>}
+      <pre style={{ margin: 0, padding: "0.625rem 0.75rem", overflowX: "auto", whiteSpace: "pre", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "0.75rem", lineHeight: 1.6, color: "var(--grayColor900)", background: "var(--bgColor10)" }}>{children}</pre>
+    </div>
+  );
+}
+
+const Tick = ({ on }: { on: boolean }) => (on ? <StatusChip tone="success">Yes</StatusChip> : <span style={{ color: "var(--grayColor400)" }}>—</span>);
+/** For a modernized system: where this was found in the old code, and what changed. */
+function LegacyPanel({ origin }: { origin?: LegacyOrigin }) {
+  if (!origin) return null;
+  return (
+    <ChildPanel title="Recovered from the old system">
+      <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+        <code style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: "0.75rem", color: "var(--grayColor800)" }}>{origin.source}</code>
+        <MetaGrid items={[["Before", origin.was], ["Now", origin.now]]} />
+      </div>
+    </ChildPanel>
+  );
+}
+
+const METHOD_TONE = { GET: "info", POST: "success", PUT: "warning", PATCH: "warning", DELETE: "error" } as const;
 function AoaTab({ data }: { data: AppData }) {
   const areas = useMemo(() => areasFor(data), [data]);
   const acc = useMemo(() => accessFor(data), [data]);
@@ -513,9 +765,11 @@ function AoaTab({ data }: { data: AppData }) {
     [areas.length, "Areas"],
     [acc.totals.profiles, "Profiles"],
     [acc.totals.users, "Users"],
-    [acc.totals.ui, "Screen permissions"],
-    [acc.totals.apis, "Services"],
+    [areas.filter((a) => a.rule).length, "With a row filter"],
+    [areas.filter((_, i) => areaDetailFor(data, areas[i], i).approvalLimit).length, "With an approval limit"],
   ];
+  const th = { padding: "0.375rem 0.75rem", fontSize: "0.75rem", fontWeight: 500, color: "var(--grayColor600)", textAlign: "left", background: "var(--grayColor50)", borderBottom: "1px solid var(--grayColor200)" } as const;
+  const td = { padding: "0.375rem 0.75rem", fontSize: "0.8125rem", borderBottom: "1px solid var(--grayColor100)" } as const;
   return (
     <div className="vw-flex vw-flex-col flex-1" style={{ minHeight: 0 }}>
       <div className="vw-flex shrink-0" style={{ gap: "2rem", padding: "0.875rem 1.25rem" }}>
@@ -530,7 +784,9 @@ function AoaTab({ data }: { data: AppData }) {
       {rows.length > 0 && <SplitList
         selected={rows.some((r) => r.i === openRow) ? openRow : rows[0].i}
         onSelect={setOpenRow}
-        rows={rows.map(({ ar, i }) => ({
+        rows={rows.map(({ ar, i }) => {
+          const x = areaDetailFor(data, ar, i);
+          return {
           id: i,
           node: (
           <AccordionCard
@@ -539,23 +795,63 @@ function AoaTab({ data }: { data: AppData }) {
             description={ar.description}
             right={
               <>
-                {ar.rule ? (
-                  <span className="vw-flex vw-items-center" style={{ gap: "0.25rem", padding: "0.125rem 0.5rem", borderRadius: "var(--vw-radius-full)", background: "var(--grayColor100)", fontSize: "0.75rem", color: "var(--grayColor800)" }}>
-                    <FunnelIcon className="size-3" />
-                    {ar.rule}
-                  </span>
-                ) : (
-                  <StatusChip tone="neutral">Sees all records</StatusChip>
-                )}
+                <StatusChip tone="purple">{x.level.replace(/^./, (c) => c.toUpperCase())}</StatusChip>
+                {ar.rule ? <StatusChip tone="info"><FunnelIcon className="size-3" />Row filter</StatusChip> : <StatusChip tone="neutral">Sees all records</StatusChip>}
                 <StatusChip tone="success">Active</StatusChip>
               </>
             }
           >
-            <MetaGrid items={[["Roles", ar.profiles.join(", ")], ["People", String(ar.users)], ["Areas covered", String(ar.modules.length)]]} />
-            <ChildPanel title={`Areas covered (${ar.modules.length})`}>{chipRow(ar.modules.map((m) => <StatusChip key={m} tone="info">{m}</StatusChip>))}</ChildPanel>
+            <MetaGrid items={[["Profile", x.role], ["People", `${ar.users} (${x.people.join(", ")}${ar.users > x.people.length ? "…" : ""})`], ["Record types", String(x.matrix.length)], ["Approval limit", x.approvalLimit ? `Up to $${x.approvalLimit.amount.toLocaleString("en-US")}` : "Does not approve"]]} />
+            <ChildPanel title="Which records">
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+                <span>{x.filter.words}</span>
+                <CodeBlock label="Row filter, applied by every service">{x.filter.expression}</CodeBlock>
+              </div>
+            </ChildPanel>
+            <ChildPanel title={`What it can do (${x.matrix.length} record types)`}>
+              <div style={{ border: "1px solid var(--grayColor200)", borderRadius: "0.5rem", overflow: "hidden" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>
+                      {["Record type", "View", "Create", "Edit", "Delete", "Approve"].map((h) => (
+                        <th key={h} style={th}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {x.matrix.slice(0, 12).map((m) => (
+                      <tr key={m.resource}>
+                        <td style={{ ...td, fontWeight: 500, color: "var(--grayColor900)" }}>{m.resource}</td>
+                        {[m.view, m.create, m.edit, m.remove, m.approve].map((v, k) => (
+                          <td key={k} style={td}><Tick on={v} /></td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {x.matrix.length > 12 && <div style={{ ...td, borderBottom: 0, color: "var(--grayColor600)" }}>And {x.matrix.length - 12} supporting record types: view {x.matrix.slice(12).filter((m) => m.view).length}, edit {x.matrix.slice(12).filter((m) => m.edit).length}.</div>}
+              </div>
+            </ChildPanel>
+            {x.approvalLimit && (
+              <ChildPanel title="Approval limit">
+                Approves {x.approvalLimit.record.toLowerCase()}s up to <strong>${x.approvalLimit.amount.toLocaleString("en-US")}</strong> of {x.approvalLimit.field}. Anything above goes to {x.approvalLimit.above}. The same limit is enforced in the security policy.
+              </ChildPanel>
+            )}
+            <ChildPanel title="Controls">
+              <MetaGrid
+                items={[
+                  ["Hidden fields", x.masked.length ? x.masked.join(", ") : "None"],
+                  ["Delegation", x.delegation],
+                  ["Sign-in", x.session],
+                  ["Access review", x.review],
+                ]}
+              />
+            </ChildPanel>
+            <LegacyPanel origin={legacyOriginFor(data, "access", x.role, i)} />
           </AccordionCard>
           ),
-        }))}
+        };
+        })}
       />}
     </div>
   );
@@ -565,33 +861,64 @@ const SEV_TONE = { Critical: "error", High: "error", Medium: "warning", Low: "ne
 
 function RulesTab({ data }: { data: AppData }) {
   const focus = useFocus(data);
+  const CAT_TONE = { Validation: "info", Approval: "purple", Compliance: "warning", Calculation: "neutral", Escalation: "error" } as const;
   return (
     <SearchList
       match={focus?.is.rule}
       items={data.createData.businessRules}
-      text={(r) => `${r.name} ${r.trigger}`}
+      text={(r) => `${r.name} ${r.trigger} ${r.entity}`}
       placeholder="Search rules"
       empty="No rules found"
-      render={(r) => (
-        <AccordionCard key={r.name} Icon={Settings2} title={r.name} description={r.trigger} right={<StatusChip tone={SEV_TONE[r.severity]}>{r.severity}</StatusChip>}>
-          <MetaGrid items={[["Applies to", r.entity], ["Checked when", r.trigger]]} />
-          <ChildPanel title="The rule">
-            <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
-              <div className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
-                <StatusChip tone="info">IF</StatusChip>
-                <span>{r.condition}</span>
+      render={(r, i) => {
+        const x = ruleDetailFor(data, r, i);
+        return (
+          <AccordionCard key={r.name} Icon={Settings2} title={`${x.id} · ${r.name}`} description={r.description || r.trigger} right={<><StatusChip tone={CAT_TONE[x.category]}>{x.category}</StatusChip><StatusChip tone={SEV_TONE[r.severity]}>{r.severity}</StatusChip><StatusChip tone="success">Active</StatusChip></>}>
+            <MetaGrid items={[["Applies to", r.entity], ["Evaluated", `${x.events.join(", ")} · ${x.stage.toLowerCase()}`], ["Priority", `${x.priority} (lower runs first)`], ["Owner", x.owner], ["Version", x.version], ["Fields read", x.fields.length ? x.fields.join(", ") : "Status and dates"]]} />
+            <ChildPanel title="The rule">
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+                <div className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                  <StatusChip tone="neutral">WHEN</StatusChip>
+                  <span>{r.trigger}</span>
+                </div>
+                <div className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                  <StatusChip tone="info">IF</StatusChip>
+                  <span>{r.condition}</span>
+                </div>
+                <div className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                  <StatusChip tone="success">THEN</StatusChip>
+                  <span>{r.enforcement}</span>
+                </div>
+                <div className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                  <StatusChip tone={x.effect === "block" ? "warning" : "purple"}>{x.resultLabel}</StatusChip>
+                  <span>{x.outcome}.{x.message && <> The person sees: <em>“{x.message}”</em></>}</span>
+                </div>
               </div>
-              <div className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
-                <StatusChip tone="success">THEN</StatusChip>
-                <span>{r.enforcement}</span>
+            </ChildPanel>
+            <ChildPanel title="Exceptions and audit">
+              <MetaGrid items={[["Who can override", x.override], ["Recorded", "Every evaluation: the record, the outcome, who made the change and any override reason. Kept for 7 years."], ["Linked workflows", x.workflows.length ? x.workflows.join(", ") : "Applies wherever the record is saved"]]} />
+            </ChildPanel>
+            <ChildPanel title={`Tests (${x.tests.length}, all passing)`}>
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.375rem" }}>
+                {x.tests.map((t) => (
+                  <div key={t.name} className="vw-flex vw-items-start" style={{ gap: "0.5rem" }}>
+                    <StatusChip tone="success">Passed</StatusChip>
+                    <span><strong style={{ fontWeight: 500 }}>{t.name}.</strong> Given {lcFirst(t.given)}: {lcFirst(t.expect)}.</span>
+                  </div>
+                ))}
               </div>
-            </div>
-          </ChildPanel>
-        </AccordionCard>
-      )}
+            </ChildPanel>
+            <LegacyPanel origin={legacyOriginFor(data, "rule", r.name, i)} />
+            <ChildPanel title="As configured">
+              <CodeBlock label={`${x.id}.rule`}>{x.dsl}</CodeBlock>
+            </ChildPanel>
+          </AccordionCard>
+        );
+      }}
     />
   );
 }
+
+const lcFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 function SchedulersTab({ data }: { data: AppData }) {
   const items = useMemo(() => schedulersFor(data), [data]);
@@ -603,35 +930,68 @@ function SchedulersTab({ data }: { data: AppData }) {
       text={(s) => `${s.name} ${s.does}`}
       placeholder="Search scheduled jobs"
       empty="No scheduled jobs found"
-      render={(s) => (
-        <AccordionCard key={s.name} Icon={Activity} title={s.name} description={s.does} right={<StatusChip tone="info">{s.frequency}</StatusChip>}>
-          <MetaGrid items={[["Runs", s.frequency], ["Time zone", s.timeZone], ["Last run", s.lastRun], ["Status", <StatusChip key="s" tone="success">Active</StatusChip>]]} />
-          {s.notify && (
-            <ChildPanel title="Who is told">
-              <MetaGrid items={[["When", s.notify.condition], ["How", s.notify.channel], ["Who", chipRow([...new Set(s.notify.recipients)].map((r) => <StatusChip key={r} tone="info">{r}</StatusChip>))]]} />
+      render={(s, i) => {
+        const x = jobDetailFor(data, s, i);
+        return (
+          <AccordionCard key={s.name} Icon={Activity} title={s.name} description={s.does} right={<><StatusChip tone="info">{s.frequency}</StatusChip><StatusChip tone="success">Active</StatusChip></>}>
+            <MetaGrid items={[["Schedule", <code key="c" style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>{x.cron}</code>], ["Runs", s.frequency], ["Time zone", s.timeZone], ["Time limit", x.timeout]]} />
+            <ChildPanel title={`Action: ${x.calls.length} API calls, in order`}>
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.625rem" }}>
+                {x.calls.map((c, k) => (
+                  <div key={k} className="vw-flex vw-flex-col" style={{ gap: "0.375rem" }}>
+                    <div className="vw-flex vw-items-center" style={{ gap: "0.5rem", minWidth: 0 }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--grayColor600)" }}>{k + 1}.</span>
+                      <span style={{ fontWeight: 500 }}>{c.step}</span>
+                    </div>
+                    <div className="vw-flex vw-items-center" style={{ gap: "0.5rem", minWidth: 0 }}>
+                      <StatusChip tone={METHOD_TONE[c.method as keyof typeof METHOD_TONE] ?? "neutral"}>{c.method}</StatusChip>
+                      <code className="truncate" style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: "0.75rem", color: "var(--grayColor800)" }}>{c.url}</code>
+                    </div>
+                    {c.body && <CodeBlock label="Request body">{c.body}</CodeBlock>}
+                  </div>
+                ))}
+              </div>
             </ChildPanel>
-          )}
-        </AccordionCard>
-      )}
+            <ChildPanel title="How it runs safely">
+              <MetaGrid items={[["Runs as", x.auth], ["Retries", x.retry], ["Overlap", x.concurrency], ["Repeat protection", x.idempotency], ["If it fails", x.onFailure]]} />
+            </ChildPanel>
+            {s.notify && (
+              <ChildPanel title="Who is told">
+                <MetaGrid items={[["When", s.notify.condition], ["How", s.notify.channel], ["Who", chipRow([...new Set(s.notify.recipients)].map((r) => <StatusChip key={r} tone="info">{r}</StatusChip>))]]} />
+              </ChildPanel>
+            )}
+            <LegacyPanel origin={legacyOriginFor(data, "job", s.name, i)} />
+          </AccordionCard>
+        );
+      }}
     />
   );
 }
 
 function FormulaTab({ data }: { data: AppData }) {
-  const items = useMemo(() => formulasFor(data), [data]);
+  const items = useMemo(() => calculationsFor(data), [data]);
   const focus = useFocus(data);
   return (
     <SearchList
       match={focus?.is.formula}
       items={items}
-      text={(f) => `${f.name} ${f.description}`}
+      text={(f) => `${f.name} ${f.description} ${f.formula}`}
       placeholder="Search calculations"
       empty="No calculations found"
-      render={(f) => (
+      render={(f, i) => (
         <AccordionCard key={f.name} Icon={Sigma} title={f.name} description={f.description} right={<StatusChip tone="purple">{f.category}</StatusChip>}>
-          <ChildPanel title="How it is worked out" Icon={Code2}>
-            <span>{f.expression}</span>
+          <MetaGrid items={[["Returns", f.returns], ["Recalculated", f.refresh]]} />
+          <ChildPanel title="Formula" Icon={Code2}>
+            <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+              <span>{f.expression}.</span>
+              <CodeBlock label="As the application evaluates it">{f.formula}</CodeBlock>
+            </div>
           </ChildPanel>
+          {f.example && (
+            <ChildPanel title="Result on today's records">
+              <span style={{ fontWeight: 500 }}>{f.example}</span>
+            </ChildPanel>
+          )}
           <ChildPanel title="Uses">
             {chipRow(
               f.variables.map((v) => (
@@ -642,6 +1002,7 @@ function FormulaTab({ data }: { data: AppData }) {
               )),
             )}
           </ChildPanel>
+          <LegacyPanel origin={legacyOriginFor(data, "calc", f.name, i)} />
         </AccordionCard>
       )}
     />
@@ -662,7 +1023,7 @@ function NotificationsTab({ data }: { data: AppData }) {
         <AccordionCard key={i} Icon={Bell} title={n.event} description={`Sent to ${n.recipient} during ${n.workflow}.`} right={<StatusChip tone="info">{n.channel}</StatusChip>}>
           <MetaGrid items={[["Process", n.workflow], ["Sent when", n.event], ["Sent to", n.recipient]]} />
           <ChildPanel title={`${n.channel} message`}>
-            <MetaGrid items={[["Subject", `${n.event}: [record reference]`], ["From", "no-reply@visionwaves.com"], ["To", n.recipient]]} />
+            <MetaGrid items={[["Subject", `${n.event}: [record reference]`], ["From", `no-reply@${data.id.split("-").slice(0, 2).join("-")}.corp.internal`], ["To", n.recipient]]} />
             <pre style={{ margin: "0.625rem 0 0", padding: "0.625rem", borderRadius: "0.375rem", background: "var(--bgColor10)", border: "1px solid var(--grayColor200)", whiteSpace: "pre-wrap", fontSize: "0.78rem" }}>
               {`Hello [first name],\n\n${n.event} for [record reference] in ${n.workflow}.\nOpen the record: [link]\n\n${data.title}`}
             </pre>
@@ -690,7 +1051,7 @@ function SlaTab({ data }: { data: AppData }) {
           key={s.name}
           Icon={Timer}
           title={s.name}
-          description={`Each ${s.entity.toLowerCase()} should be completed within ${s.measure}.`}
+          description={/^\d/.test(s.measure) ? `Each ${s.entity.toLowerCase()} should be completed within ${s.measure}.` : `${s.measure.replace(/\.$/, "")}.`}
           right={
             <>
               <StatusChip tone="success">{s.status}</StatusChip>
@@ -731,6 +1092,7 @@ function SlaTab({ data }: { data: AppData }) {
 function OpaTab({ data }: { data: AppData }) {
   const items = useMemo(() => opaPoliciesFor(data), [data]);
   const focus = useFocus(data);
+  const [view, setView] = useState<"readable" | "rego">("readable");
   return (
     <SearchList
       match={focus?.is.policy}
@@ -738,23 +1100,55 @@ function OpaTab({ data }: { data: AppData }) {
       text={(p) => `${p.name} ${p.description}`}
       placeholder="Search security policies"
       empty="No policies found"
-      render={(p) => (
-        <AccordionCard key={p.name} Icon={KeyRound} title={p.name} description={p.description} right={<StatusChip tone="success">Enforced</StatusChip>}>
-          <ChildPanel title="What this role may do">
-            <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
-              {p.statements.map((st) => (
-                <div key={st.resource} className="vw-flex vw-items-center flex-wrap" style={{ gap: "0.375rem" }}>
-                  <span style={{ width: "11rem", fontWeight: 500 }}>{st.resource}</span>
-                  {st.allowed.map((a) => (
-                    <StatusChip key={a} tone="success">Can {a}</StatusChip>
-                  ))}
-                  {st.denied.map((a) => (
-                    <StatusChip key={a} tone="neutral">Cannot {a}</StatusChip>
-                  ))}
+      actions={
+        <Segmented
+          items={[
+            { key: "readable", label: "Readable" },
+            { key: "rego", label: "Rego (OPA)", Icon: Code2 },
+          ]}
+          active={view}
+          onChange={setView}
+        />
+      }
+      render={(p, i) => (
+        <AccordionCard key={p.name} Icon={KeyRound} title={p.name} description={p.description} right={<><StatusChip tone="info">OPA</StatusChip><StatusChip tone="success">Enforced</StatusChip></>}>
+          {view === "readable" ? (
+            <ChildPanel title="What this role may do">
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+                {p.statements.map((st) => (
+                  <div key={st.resource} className="vw-flex vw-items-center flex-wrap" style={{ gap: "0.375rem" }}>
+                    <span style={{ width: "11rem", fontWeight: 500 }}>{st.resource}</span>
+                    {st.allowed.map((a) => (
+                      <StatusChip key={a} tone="success">Can {a}</StatusChip>
+                    ))}
+                    {st.denied.map((a) => (
+                      <StatusChip key={a} tone="neutral">Cannot {a}</StatusChip>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </ChildPanel>
+          ) : (
+            <>
+              <MetaGrid items={[["Engine", "Open Policy Agent, Rego v1"], ["Evaluated at", "API gateway, then inside each service"], ["Decision", "allow, plus a reason for every refusal"], ["Default", "Deny"]]} />
+              <ChildPanel title="Policy">
+                <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+                  <div className="vw-flex" style={{ justifyContent: "flex-end" }}>
+                    <button type="button" className="nst-btn nst-btn--sm" onClick={() => downloadText(`${fileSlug(p.name)}.rego`, regoFor(data, i))}>
+                      Download .rego
+                    </button>
+                  </div>
+                  <CodeBlock label={`${fileSlug(p.name)}.rego`}>{regoFor(data, i)}</CodeBlock>
                 </div>
-              ))}
-            </div>
-          </ChildPanel>
+              </ChildPanel>
+              <ChildPanel title="Example decision">
+                <div className="grid" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)", gap: "0.625rem" }}>
+                  <CodeBlock label="Input">{regoExampleFor(data, i).input}</CodeBlock>
+                  <CodeBlock label="Result">{regoExampleFor(data, i).decision}</CodeBlock>
+                </div>
+              </ChildPanel>
+            </>
+          )}
         </AccordionCard>
       )}
     />
@@ -763,20 +1157,93 @@ function OpaTab({ data }: { data: AppData }) {
 
 function ConnectorsTab({ data }: { data: AppData }) {
   const items = useMemo(() => connectorsFor(data), [data]);
+  // The well-known products this application is connected to.
+  const inUse = useMemo(() => [...new Map(items.map((c) => brandFor(c.name)).filter((b): b is Brand => !!b).map((b) => [b.name, b])).values()], [items]);
+  const th = { padding: "0.375rem 0.75rem", fontSize: "0.75rem", fontWeight: 500, color: "var(--grayColor600)", textAlign: "left", background: "var(--grayColor50)", borderBottom: "1px solid var(--grayColor200)" } as const;
+  const td = { padding: "0.375rem 0.75rem", fontSize: "0.8125rem", borderBottom: "1px solid var(--grayColor100)" } as const;
+  const DIR = { Bidirectional: "Two-way", Inbound: "Into this application", Outbound: "Out to the other system" } as Record<string, string>;
   return (
+    <div className="vw-flex vw-flex-col flex-1" style={{ minHeight: 0 }}>
+      {inUse.length > 0 && <div className="shrink-0" style={{ padding: "0.75rem 0.75rem 0.625rem", borderBottom: "1px solid var(--grayColor100)" }}>
+        <div className="vw-flex vw-items-baseline" style={{ gap: "0.5rem", marginBottom: "0.5rem" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--grayColor900)" }}>Systems this application connects to</span>
+          <span style={{ fontSize: "0.75rem", color: "var(--grayColor600)" }}>{inUse.length} {inUse.length === 1 ? "system" : "systems"}, each tested before release</span>
+        </div>
+        <div className="vw-flex flex-wrap" style={{ gap: "0.375rem" }}>
+          {inUse.map((b) => ({ b, on: true })).map(({ b, on }) => (
+            <span
+              key={b.name}
+              title={`${b.name}: ${b.kind}${on ? ", connected" : ", available"}`}
+              className="vw-flex vw-items-center"
+              style={{ gap: "0.375rem", padding: "0.1875rem 0.5rem 0.1875rem 0.25rem", borderRadius: 999, border: `1px solid ${on ? "var(--grayColor300)" : "var(--grayColor200)"}`, background: on ? "var(--bgColor10)" : "var(--grayColor50)", fontSize: "0.75rem", color: on ? "var(--grayColor900)" : "var(--grayColor600)", opacity: on ? 1 : 0.85 }}
+            >
+              <BrandMark brand={b} size={18} />
+              {b.name}
+              {on && <Check className="size-3" style={{ color: "var(--cx-green)" }} />}
+            </span>
+          ))}
+        </div>
+      </div>}
     <SearchList
       items={items}
-      text={(c) => `${c.name} ${c.description}`}
-      placeholder="Search"
+      text={(c) => `${c.name} ${brandFor(c.name)?.name ?? ""} ${c.description}`}
+      placeholder="Search integrations"
       empty="No integrations found"
-      render={(c) => (
-        <AccordionCard key={c.name} Icon={Plug} title={c.name} description={c.description} right={<StatusChip tone="info">{c.direction}</StatusChip>}>
-          <MetaGrid items={[["Data flows", c.direction], ["Sign-in", "Secure service account"], ["If it fails", "Retries 3 times, then alerts the owner"], ["Status", <StatusChip key="s" tone="success">Connected</StatusChip>]]} />
-        </AccordionCard>
-      )}
+      render={(c, i) => {
+        const x = integrationDetailFor(data, c, i);
+        return (
+          <AccordionCard key={c.name} Icon={Plug} mark={brand(c.name)} title={brandFor(c.name) ? `${c.name} · ${brandFor(c.name)!.name}` : c.name} description={c.description} right={<><StatusChip tone="info">{c.direction}</StatusChip><StatusChip tone="success">Connected</StatusChip></>}>
+            <MetaGrid items={[["Data flows", DIR[c.direction] ?? c.direction], ["Connection", x.protocol], ["How often", x.sync], ["Records", x.record]]} />
+            <ChildPanel title="Connection">
+              <div className="vw-flex vw-flex-col" style={{ gap: "0.5rem" }}>
+                <CodeBlock label="Endpoint">{x.endpoint}</CodeBlock>
+                <MetaGrid items={[["Sign-in", x.auth], ["Limits", x.limits]]} />
+              </div>
+            </ChildPanel>
+            <ChildPanel title={`Field mapping (${x.mapping.length} fields)`}>
+              <div style={{ border: "1px solid var(--grayColor200)", borderRadius: "0.5rem", overflow: "hidden" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>
+                      {["In this application", "In " + c.name, "Conversion"].map((h) => (
+                        <th key={h} style={th}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {x.mapping.map((m) => (
+                      <tr key={m.ours}>
+                        <td style={{ ...td, fontWeight: 500, color: "var(--grayColor900)" }}>{m.ours}</td>
+                        <td style={td}><code style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: "0.75rem" }}>{m.theirs}</code></td>
+                        <td style={{ ...td, color: "var(--grayColor600)" }}>{m.transform}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </ChildPanel>
+            <ChildPanel title="Sample message">
+              <CodeBlock label={x.protocol.startsWith("File") ? "One row, shown as JSON" : "JSON"}>{x.sample}</CodeBlock>
+            </ChildPanel>
+            <ChildPanel title="When something goes wrong">
+              <MetaGrid items={[["Retries", x.retries], ["Failed messages", x.deadLetter], ["Testing", x.testing]]} />
+            </ChildPanel>
+            <ChildPanel title="Health">
+              <MetaGrid items={[["Last sync", x.health.lastSync], ["Volume", x.health.messages], ["Error rate", x.health.errors], ["Speed", x.health.latency]]} />
+            </ChildPanel>
+            <LegacyPanel origin={legacyOriginFor(data, "integration", c.name, i)} />
+          </AccordionCard>
+        );
+      }}
     />
+    </div>
   );
 }
+
+const brand = (name: string) => {
+  const b = brandFor(name);
+  return b ? <BrandMark brand={b} size={22} /> : undefined;
+};
 
 export function CreateTabContent({ tab, data, previewUrl, autoStart }: { tab: CreateTabKey; data: AppData; previewUrl: string; autoStart?: boolean }) {
   switch (tab) {

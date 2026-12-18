@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Play, MessageSquareText, MessageCircle, PencilLine } from "lucide-react";
+import { ArrowLeft, MessageSquareText, MessageCircle, PencilLine } from "lucide-react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import type { AppData } from "../../data/types";
 import { StudioStepper, type StudioStage } from "./StudioStepper";
@@ -99,12 +99,8 @@ export function StudioWorkspace({ data, onClose, previewUrl }: { data: AppData; 
           <b title={data.title} style={{ fontSize: "0.9375rem", fontWeight: 500, color: "var(--cx-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{data.title}</b>
         </div>
         <StudioStepper stage={stage} completed={completed} reached={reached} overview={hasOverview} onChange={setStage} />
-        <div className="vw-flex vw-items-center vw-justify-end">
-          <button type="button" onClick={openApplication} disabled={!canRun} title={canRun ? "Open the application" : "The application can be opened once it is being built in Create"} className="cx-btn is-primary is-sm">
-            <Play className="size-3.5" />
-            Open application
-          </button>
-        </div>
+        {/* Keeps the stepper centred. */}
+        <div />
       </header>
 
       {stage === null ? (

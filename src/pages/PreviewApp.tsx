@@ -28,6 +28,7 @@ import { getAppData } from "../data";
 import { getCrudApp } from "../data/crudApps";
 import { CrudApp } from "../components/preview/crud/CrudApp";
 import { BarChart, DonutChart, LineChart } from "../components/preview/Charts";
+import { AppPreview } from "../components/studio/preview/AppPreview";
 
 const NAV_ICON: Record<string, typeof Home> = {
   Home: Home,
@@ -554,6 +555,15 @@ export default function PreviewApp() {
 
   if (crudConfig) {
     return <CrudApp config={crudConfig} role={role} onLogout={() => setSignedIn(false)} />;
+  }
+
+  // Applications with a working model open as the full application: every record type, with its records.
+  if (data!.preview) {
+    return (
+      <div className="flex h-screen flex-col overflow-hidden" style={{ background: "var(--bgColor10)" }}>
+        <AppPreview data={data!} startRole={role ?? undefined} />
+      </div>
+    );
   }
 
   return data!.operatePreview.kind === "structured" ? (

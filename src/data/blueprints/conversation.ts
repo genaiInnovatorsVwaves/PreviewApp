@@ -48,12 +48,19 @@ function linksOf(e: BpEntity) {
   return refs.length ? ` Each one ties back to ${list(refs)}.` : "";
 }
 function allowed(r: AccessRole): { can: string; cannot: string } {
-  const p = r.permissions[0];
-  const words = { create: "create", update: "edit", delete: "delete", approve: "approve" } as const;
-  const keys = ["create", "update", "delete", "approve"] as const;
-  const yes = keys.filter((k) => p?.[k]).map((k) => words[k]);
-  const no = keys.filter((k) => !p?.[k]).map((k) => words[k]);
-  return { can: yes.length ? list(["view", ...yes]) : "view only", cannot: no.length ? list(no).replace(" and ", " or ") : "" };
+  // Named by the records the role works on, so the chat agrees with the permissions table.
+  const lowRes = (p: AccessRole["permissions"][number]) => p.resource.toLowerCase();
+  const business = r.permissions.filter((p) => !/ (comments|attachments|status changes|approvals|change records)$|saved views|notification preferences|access requests|export jobs|dashboard widgets|data requests/i.test(p.resource));
+  const works = business.filter((p) => p.create || p.update).map(lowRes);
+  const approves = business.filter((p) => p.approve).map(lowRes);
+  const short = (xs: string[]) => (xs.length > 4 ? `${xs.slice(0, 3).join(", ")} and ${xs.length - 3} more` : list(xs));
+  const parts = [
+    "view every record",
+    ...(works.length ? [`create and edit ${short(works)}`] : []),
+    ...(approves.length ? [`approve ${short(approves)}`] : []),
+  ];
+  if (parts.length === 1) return { can: "view only", cannot: "" };
+  return { can: list(parts), cannot: "change anything else" };
 }
 /** "by email", "in the app", "by text message". */
 const via = (channel: string) => (/in-app/i.test(channel) ? "in the app" : `by ${channel.toLowerCase()}`);
@@ -76,11 +83,11 @@ export function thinkConversation(c: ConversationContext): ChatMessage[] {
         "Happy to. Before I open anything, let me be clear about what this analysis will and won't touch, so there are no surprises:",
         [
           "- **The running system:** I won't touch it. I work on a copy of the source code, so nothing gets changed, deployed or restarted.",
-          `- **What I'll read:** all of the source code, the job and screen definitions, and the database structure for ${c.title}.`,
+          `- **What I'll read:** all of the source code, ${/cobol|mainframe|jcl|cics/i.test(`${c.title} ${bp.domain} ${bp.tagline ?? ""}`) ? "the job and screen definitions" : "its configuration and page templates"}, and the database structure for ${c.title}.`,
           "- **Customer data:** I look at how the data is structured, not at the records themselves.",
           "- **What you'll get back:** 14 documents covering requirements, design, interfaces and tests. Every statement links to the code it came from.",
           `- **Who I'll need:** ${list(c.roles.slice(0, 3).map((r) => r.name))}, to confirm the rules I find are still what the business wants.`,
-          "- **How long:** a few hours, and it runs unattended.",
+          "- **How long:** up to a day for a system this size. It runs unattended, and you can watch each step as it goes.",
           "- **Risk:** low. Where the code doesn't fully explain a rule, I'll list it as a question for you. I won't guess.",
         ].join("\n"),
         "Are you comfortable with me going ahead on that basis?",
@@ -380,7 +387,7 @@ export function createConversation(c: ConversationContext): ChatMessage[] {
         `- **Business rules:** ${c.rules.length} enforced, ${critical} of them critical.`,
         reads.length ? `- **Systems I read from:** ${list(reads)}. Read-only.` : "",
         writes.length ? `- **Systems I write to:** ${list(writes)}. Test connections only, until you approve the release.` : "",
-        `- **Screens and services:** a dashboard, plus a list, a record page and a form for each main kind of record and the administration screens, backed by ${c.services} services.`,
+        `- **Screens and API:** a dashboard, plus a list, a record page and a form for each main kind of record and the administration screens, backed by ${c.services} API endpoints.`,
         `- **Code Singularity assistants:** ${c.agents.length}. Each one advises a person and never acts on its own.`,
         m ? "- **The old system:** carries on running, untouched. Nothing is switched over at this stage." : "- **What I leave alone:** the connected systems' own data and settings.",
         `- **Risk:** ${writes.length > 1 ? "medium" : "low"}. The thing most likely to bite is ${m ? "a rule behaving slightly differently from the old system, so I run the same inputs through both and compare" : `the connection to ${low(writes[0] ?? reads[0] ?? "the other systems")}, so I try it against a test instance first`}.`,
@@ -446,7 +453,7 @@ export function createConversation(c: ConversationContext): ChatMessage[] {
   if (c.workflows.length > 4) a(`The remaining ${c.workflows.length - 4} workflows are running too: each record's lifecycle, approvals and corrections, and the shared processes for access, data and audit. They're all in the Workflows tab with their diagrams.`);
 
   // Permissions
-  a(`On to permissions. All ${c.roles.length} roles are set up, and I've tested each one against every service.`);
+  a(`On to permissions. All ${c.roles.length} roles are set up, and I've tested each one against every API endpoint.`);
   c.roles.forEach((r, i) => {
     const al = allowed(r);
     a(pick([`The ${r.name} can ${al.can}${al.cannot ? ` but can't ${al.cannot}` : ""}.`, `For the ${r.name} it's ${al.can}${al.cannot ? `, nothing more` : ""}.`, `${r.name}: ${al.can}. They see ${low(noDot(r.scope))}.`, `The ${r.name} gets to ${al.can}${al.cannot ? `, with no way to ${al.cannot}` : ""}.`, `And the ${r.name} ${al.can === "view only" ? "is read-only" : `can ${al.can}`}.`], i));
@@ -487,7 +494,7 @@ export function createConversation(c: ConversationContext): ChatMessage[] {
   // Screens, tests, security
   a(`The screens are ready: a dashboard, for each of the ${bp.entities.length} main kinds of record a list, a record page and a form, and the administration screens for access, reference data and reports.`);
   u("Can I try it?");
-  a(`Yes, it's running in the preview in the UI/UX tab, or use "Open application" for the full window. Sign in as the ${c.operator} to add something, or as the ${c.approver} to approve it.`);
+  a(`Yes, it's running in the preview in the UI/UX tab. Sign in as the ${c.operator} to add something, or as the ${c.approver} to approve it.`);
   u(`I signed in as the ${c.approver} and approved one. The history showed my name and the time. That's what I wanted.`);
   a(`Glad it works for you. On testing: I ran every feature's acceptance tests, every rule and every permission. ${c.features * 6 + c.rules.length * 2 + c.services} tests, all passing.${m ? " I also put the same inputs through the old system and the new one, and the results match." : ""}`);
   a("Security's done too. Five scans, nothing critical or high. There are two medium findings on the sign-in page, and I've got a fix ready for both.");

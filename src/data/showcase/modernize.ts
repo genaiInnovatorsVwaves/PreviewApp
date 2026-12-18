@@ -25,13 +25,14 @@ export const billing: Blueprint = {
       E("Invoice", "A bill issued to a customer account for a billing period", "invoice number, account>Customer account, rate plan>Rate plan, billing period, issued on:date, due on:date, amount due:money, tax:money, currency:USD/EUR/GBP", "Draft>Rated>Reviewed>Issued>Paid|Disputed/Written off"),
       [
         ["INV-2026-118402", "Northwind Logistics", "Business Unlimited 50", "November 2026", "01 Dec 2026", "31 Dec 2026", "$18,460", "$1,477", "USD", "Issued"],
-        ["INV-2026-118377", "Helix Manufacturing", "Enterprise Fleet 500", "November 2026", "01 Dec 2026", "31 Dec 2026", "$42,910", "$3,433", "USD", "Issued"],
+        ["INV-2026-118377", "Helix Manufacturing", "Enterprise Fleet 500", "November 2026", "01 Dec 2026", "15 Dec 2026", "$42,910", "$3,433", "USD", "Issued"],
         ["INV-2026-118203", "Aurora Travel Group", "Roam Europe Daily", "November 2026", "01 Dec 2026", "15 Dec 2026", "$9,280", "$742", "USD", "Disputed"],
         ["INV-2026-117955", "City of Marlow", "Public Sector Voice and Data", "November 2026", "01 Dec 2026", "30 Jan 2027", "$27,640", "$0", "USD", "Reviewed"],
         ["INV-2026-112810", "Northwind Logistics", "Business Unlimited 50", "October 2026", "01 Nov 2026", "01 Dec 2026", "$17,930", "$1,434", "USD", "Paid"],
         ["INV-2026-112644", "Kestrel Couriers", "IoT Pay per MB", "October 2026", "01 Nov 2026", "01 Dec 2026", "$3,115", "$249", "USD", "Paid"],
         ["INV-2026-118466", "Kestrel Couriers", "IoT Pay per MB", "November 2026", "", "", "$3,402", "$272", "USD", "Rated"],
         ["INV-2026-106120", "Brightwater Cafés", "Small Business 10", "August 2026", "01 Sep 2026", "01 Oct 2026", "$1,240", "$99", "USD", "Written off"],
+        ["INV-2026-118471", "Brightwater Cafés", "Small Business 10", "November 2026", "", "", "$1,310", "$105", "USD", "Draft"],
       ],
     ),
     withRows(
@@ -124,7 +125,7 @@ export const billingModernization: ModernizationInfo = {
   legacySummary: "A Java billing system first released in 2010, running on an application server that has been out of vendor support since 2019.",
   legacyShort: { security: "No scanning", access: "Shared sign-ons", assistants: "None", audit: "90-day batch logs", testing: "9% covered" },
   shifts: [
-    { aspect: "Technology", before: "Java 6, unsupported", after: "Java 21, supported" },
+    { aspect: "Technology", before: "Java 6, unsupported", after: "Java 25, supported" },
     { aspect: "Price changes", before: "Code change", after: "Approved record" },
     { aspect: "Invoice checks", before: "None", after: "Every invoice" },
     { aspect: "Releases", before: "Quarterly", after: "Any working day" },
@@ -145,7 +146,7 @@ export const billingModernization: ModernizationInfo = {
     { label: "Billing errors reaching customers", before: "1.8%", after: "0.2%" },
   ],
   comparison: [
-    { aspect: "Technology", before: "Java 6, a discontinued application server, server-rendered pages", after: "Java 21 services with a web application, all on supported versions" },
+    { aspect: "Technology", before: "Java 6, a discontinued application server, server-rendered pages", after: "Java 25 services with a web application, all on supported versions" },
     { aspect: "How prices change", before: "Edited in code in 14 places, then a full release", after: "A rate plan record, approved by the Revenue Assurance Manager" },
     { aspect: "Invoice checking", before: "None between rating and issue", after: "Every invoice compared with the account's history before issue" },
     { aspect: "Documentation", before: "One design note from 2013", after: "14 documents, each statement linked to the code" },
@@ -178,9 +179,9 @@ export const billingModernization: ModernizationInfo = {
   run: [
     { label: "Copy the repository", description: "Fetch the source code and its history", duration: "8m 54s", facts: [{ label: "Lines of code", value: "412,000" }, { label: "Files", value: "6,318" }, { label: "Years of history", value: "15" }] },
     { label: "Read the code", description: "Work out the structure of every module", duration: "22m 26s", facts: [{ label: "Modules", value: "38" }, { label: "Database tables", value: "214" }, { label: "Scheduled jobs", value: "61" }] },
-    { label: "Map what depends on what", description: "Trace calls between modules and to other systems", duration: "28m 31s", facts: [{ label: "Internal links traced", value: "9,740" }, { label: "Outside systems", value: "5" }, { label: "Modules never called", value: "3" }] },
-    { label: "Work out the design", description: "Recover the architecture and the business rules", duration: "3h 4m 58s", facts: [{ label: "Business rules found", value: "47" }, { label: "Rules found only in code", value: "9" }, { label: "Places prices are written in", value: "14" }] },
-    { label: "Write the documents", description: "Produce the documentation from the analysis", duration: "5h 7m 37s", facts: [{ label: "Documents written", value: "14" }, { label: "Statements linked to code", value: "2,186" }, { label: "Questions for the business", value: "23" }] },
+    { label: "Map what depends on what", description: "Trace calls between modules and to other systems", duration: "2h 02m 29s", facts: [{ label: "Internal links traced", value: "9,740" }, { label: "Outside systems", value: "5" }, { label: "Modules never called", value: "3" }] },
+    { label: "Work out the design", description: "Recover the architecture and the business rules", duration: "5h 25m 57s", facts: [{ label: "Business rules found", value: "47" }, { label: "Rules found only in code", value: "9" }, { label: "Places prices are written in", value: "14" }] },
+    { label: "Write the documents", description: "Produce the documentation from the analysis", duration: "1h 12m 40s", facts: [{ label: "Documents written", value: "14" }, { label: "Statements linked to code", value: "2,186" }, { label: "Questions answered by the business", value: "23" }] },
   ],
 };
 
@@ -211,6 +212,7 @@ export const banking: Blueprint = {
         ["Shop refit", "Oakline Interiors Ltd", "Business term loan", "$75,000", "8.9%", "48", "$1,863", "20 Jan 2024", "$41,220", "In arrears"],
         ["Loft conversion", "James Whitfield", "Home improvement", "$41,000", "6.7%", "72", "$693", "09 Sep 2020", "$0", "Closed"],
         ["Wedding costs", "Grace Mbeki", "Personal loan", "$9,500", "11.2%", "24", "$444", "14 Nov 2026", "$9,500", "Declined"],
+        ["Refrigerated trailer", "Kestrel Couriers Ltd", "Vehicle finance", "$36,000", "7.2%", "60", "$716", "21 Nov 2026", "$36,000", "Disbursed"],
       ],
     ),
     withRows(
@@ -223,6 +225,7 @@ export const banking: Blueprint = {
         ["Sara Lindqvist", "Personal", "Yes", "A", "Priya Nair", "17 Jan 2008", "Riverside", "Active"],
         ["Oakline Interiors Ltd", "Business", "Yes", "D", "Daniel Okafor", "05 May 2015", "Harbour", "Under review"],
         ["Grace Mbeki", "Personal", "No", "C", "Priya Nair", "02 Nov 2026", "Northfield", "Onboarding"],
+        ["James Whitfield", "Personal", "Yes", "A", "Priya Nair", "14 Mar 2006", "Riverside", "Active"],
       ],
     ),
     withRows(
@@ -309,7 +312,7 @@ export const bankingModernization: ModernizationInfo = {
   legacySummary: "A COBOL system running on a mainframe since 1994, used through fixed-format green screens and updated by a nightly batch.",
   legacyShort: { security: "No scanning", access: "Shared codes", assistants: "None", audit: "Printed reports", testing: "No automated tests" },
   shifts: [
-    { aspect: "Technology", before: "COBOL, mainframe", after: "Java 21, web" },
+    { aspect: "Technology", before: "COBOL, mainframe", after: "Java 25, web" },
     { aspect: "Staff screens", before: "212 green screens", after: "Browser pages" },
     { aspect: "Data updates", before: "Nightly batch", after: "As it happens" },
     { aspect: "Lending limits", before: "Fixed in programs", after: "Editable rules" },
@@ -330,7 +333,7 @@ export const bankingModernization: ModernizationInfo = {
     { label: "Training a new branch officer", before: "10 weeks", after: "2 weeks" },
   ],
   comparison: [
-    { aspect: "Technology", before: "COBOL on a mainframe, with a hierarchical database", after: "Java 21 services and a web application on a relational database" },
+    { aspect: "Technology", before: "COBOL on a mainframe, with a hierarchical database", after: "Java 25 services and a web application on a relational database" },
     { aspect: "How staff use it", before: "212 green screens, navigated with function keys and typed codes", after: "A browser application with guided pages and choices in words" },
     { aspect: "When data is current", before: "After the nightly batch of 41 linked jobs", after: "As each event happens" },
     { aspect: "Lending policy", before: "Fixed numbers inside programs", after: "Rules the Credit Manager can change, with approval and history" },
@@ -361,10 +364,10 @@ export const bankingModernization: ModernizationInfo = {
     ],
   },
   run: [
-    { label: "Copy the source library", description: "Fetch the programs, job definitions and screen maps", duration: "14m 12s", facts: [{ label: "Lines of COBOL", value: "1.9 million" }, { label: "Programs", value: "1,240" }, { label: "Years in service", value: "32" }] },
+    { label: "Clone the source repository", description: "Fetch the programs, job definitions and screen maps", duration: "14m 12s", facts: [{ label: "Lines of COBOL", value: "1.9 million" }, { label: "Programs", value: "1,240" }, { label: "Years in service", value: "32" }] },
     { label: "Read the code", description: "Work out what every program, job and screen does", duration: "1h 6m 40s", facts: [{ label: "Batch jobs", value: "386" }, { label: "Screens", value: "212" }, { label: "Data files and tables", value: "174" }] },
-    { label: "Map what depends on what", description: "Trace calls between programs and the order of batch jobs", duration: "1h 31m 05s", facts: [{ label: "Program-to-program calls", value: "18,300" }, { label: "Jobs in the nightly chain", value: "41" }, { label: "Programs never run", value: "118" }] },
-    { label: "Work out the design", description: "Recover the business rules and how data moves", duration: "6h 48m 22s", facts: [{ label: "Business rules found", value: "131" }, { label: "Rules found only in code", value: "63" }, { label: "Fixed numbers that are policy", value: "27" }] },
-    { label: "Write the documents", description: "Produce the documentation from the analysis", duration: "9h 20m 51s", facts: [{ label: "Documents written", value: "14" }, { label: "Statements linked to code", value: "5,912" }, { label: "Questions for the business", value: "41" }] },
+    { label: "Map what depends on what", description: "Trace calls between programs and the order of batch jobs", duration: "4h 32m 07s", facts: [{ label: "Program-to-program calls", value: "18,300" }, { label: "Jobs in the nightly chain", value: "41" }, { label: "Programs never run", value: "118" }] },
+    { label: "Work out the design", description: "Recover the business rules and how data moves", duration: "11h 19m 56s", facts: [{ label: "Business rules found", value: "131" }, { label: "Rules found only in code", value: "63" }, { label: "Fixed numbers that are policy", value: "27" }] },
+    { label: "Write the documents", description: "Produce the documentation from the analysis", duration: "1h 48m 15s", facts: [{ label: "Documents written", value: "14" }, { label: "Statements linked to code", value: "5,912" }, { label: "Questions answered by the business", value: "41" }] },
   ],
 };

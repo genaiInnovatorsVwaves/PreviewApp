@@ -1,3 +1,4 @@
+import { workflowGroups } from "./workflowGroups";
 import type { AppData } from "../data/types";
 
 /**
@@ -42,6 +43,13 @@ function numbered(sections: Omit<DocSection, "id">[]): DocSection[] {
     .map((s, i) => ({ ...s, id: `s${i + 1}`, title: `${i + 1}. ${s.title}` }));
 }
 
+/** "the service order orchestration function, sponsored by the Chief Operating Officer" → who owns the project and for whom. */
+function ownerLine(title: string, organization: string): string {
+  const org = organization.replace(new RegExp(`^${title}\\s+is\\s+`), "").replace(/\.$/, "");
+  const m = org.match(/^(.*?),?\s*sponsored by (.+)$/i);
+  return m ? `The project is sponsored by ${m[2]} and delivered for ${m[1]}.` : `The project is delivered for ${org}.`;
+}
+
 export function buildBrd(d: AppData): StudioDocument {
   const o = d.overview;
   const br = o.goals.map((g, i) => ({ id: `BR-${pad(i + 1)}`, text: g }));
@@ -62,13 +70,24 @@ export function buildBrd(d: AppData): StudioDocument {
       {
         title: "Project Overview",
         blocks: [
-          { kind: "p", text: `${d.title} is being delivered for ${/^(A|An|The) /.test(o.organization) ? lc(o.organization) : o.organization.replace(new RegExp(`^${d.title}\\s+is\\s+`), "")}`.replace(/\.*$/, ".") + ` ${sentence(clean(d.tagline))}` },
+          { kind: "p", text: ownerLine(d.title, o.organization) },
           { kind: "p", text: o.whyNeeded },
           { kind: "p", text: "The business challenges this initiative addresses:" },
           { kind: "ul", items: o.challenges },
         ],
       },
-      { title: "Application Purpose", blocks: [{ kind: "p", text: o.improvements }] },
+      {
+        title: "Application Purpose",
+        blocks: [
+          ...(workflowGroups(d).core.length
+            ? [
+                { kind: "p" as const, text: `${sentence(clean(d.tagline))} It does that through ${workflowGroups(d).core.length} business processes:` },
+                { kind: "ul" as const, items: workflowGroups(d).core.map((w) => `${w.title}: ${sentence(clean(w.description))}`) },
+              ]
+            : [{ kind: "p" as const, text: sentence(clean(d.tagline)) }]),
+          { kind: "p", text: o.improvements },
+        ],
+      },
       {
         title: "Business Objectives and Measures",
         blocks: measures.length
@@ -284,7 +303,7 @@ export function buildPrd(d: AppData): StudioDocument {
             head: ["Area", "Requirement", "How it is verified"],
             rows: [
               ["Response time", "A list or record opens within 2 seconds for 95 in 100 requests, with 500 people using the application at once", "Load test before each release"],
-              ["Throughput", `${c.endpoints.length} services, sized for 200 requests a second at peak`, "Load test at twice the expected peak"],
+              ["Throughput", `${c.endpoints.length} API endpoints, sized for 200 requests a second at peak`, "Load test at twice the expected peak"],
               ["Availability", "99.9% in each calendar month, outside agreed maintenance windows", "Monitoring from two regions"],
               ["Recovery", "No more than 15 minutes of data lost and service restored within 4 hours after the loss of a data centre", "Recovery exercise twice a year"],
               ["Sign-in", "Corporate single sign-on with a second factor. Sessions end after 30 minutes without activity", "Access test"],

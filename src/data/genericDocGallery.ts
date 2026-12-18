@@ -202,7 +202,7 @@ function buildDocuments(d: AppData): GeneratedDocument[] {
           ["Product requirements", "Stories, requirements, permissions and service qualities", `${d.useCases.length} requirements`],
           ["Feature specification", "Each feature's flow, exceptions and acceptance criteria", `${d.useCases.length} features, ${criteria} criteria`],
           ["High and low level design", "Modules, services, data and the decisions behind them", `${d.entities.length + 3} modules, ${tables.length} tables`],
-          ["API reference", "Every service with its inputs, outputs and errors", `${c.endpoints.length} services`],
+          ["API reference", "Every service with its inputs, outputs and errors", `${c.endpoints.length} API endpoints`],
           ["Data flow", "What comes in, how it is processed and what goes out", `${d.operateData.integrations.length} connected systems`],
           ["Test plan and test cases", "The approach and every case with its expected result", `${criteria + c.businessRules.length} cases`],
           ["Traceability and coverage", "Each requirement to its code and tests, and what is covered", "100% of requirements traced"],
@@ -231,13 +231,14 @@ export function generateDocGalleryAppData(card: CatalogCard, from?: AppData): Ap
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
-  const repoUrl = `https://github.com/codesingularity/${repoSlug}`;
+  // The client's own repository: Code Singularity reads it in place and never copies it elsewhere.
+  const repoUrl = `https://git.corp.internal/legacy/${repoSlug}`;
 
   const gallery: DocumentGalleryData = {
     repoUrl,
     repoName: card.title.toUpperCase().replace(/[^A-Z0-9]/g, ""),
     processSteps: [
-      { label: "Cloning repository", description: "Fetching source code from remote" },
+      { label: "Clone the source repository", description: "Fetch the source code, read-only" },
       { label: "Parsing codebase", description: "Reading and analyzing file structure" },
       { label: "Building dependency graph", description: "Mapping relationships and dependencies" },
       { label: "Extracting architecture", description: "Identifying patterns and system design" },

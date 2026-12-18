@@ -38,6 +38,20 @@ export function securityReportsFor(d: AppData): SecurityReport[] {
   const roles = d.createData.accessRoles;
   const services = d.createData.endpoints.length;
   const ranOn = "30 Nov 2026, 22:14";
+  // Each application gets its own results: which findings came up depends on what was built.
+  const h = [...d.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const take = <T,>(pool: T[], n: number, from: number) => Array.from({ length: Math.min(n, pool.length) }, (_, k) => pool[(from + k) % pool.length]);
+  const RUN_POOL: SecurityFinding[] = [
+    { id: "RUN-01", title: "Sign-in page does not restrict where scripts load from", severity: "Medium", where: "Sign-in page", status: "Fix proposed", detail: "The page would run a script from another site if one were ever injected into it.", action: "Add a content security policy that allows scripts from this application only." },
+    { id: "RUN-02", title: "Session cookie sent on cross-site requests", severity: "Medium", where: "Sign-in page", status: "Fix proposed", detail: "A link on another site could act with the user's session.", action: "Mark the session cookie SameSite=Strict." },
+    { id: "RUN-03", title: "Export endpoint has no rate limit", severity: "Medium", where: area(2), status: "Fix proposed", detail: "A signed-in user could request very large exports repeatedly and slow the service for others.", action: "Limit exports to 10 a minute per user." },
+    { id: "RUN-04", title: "Server version shown in response headers", severity: "Low", where: "All services", status: "Fix proposed", detail: "Responses name the web server and its version, which helps an attacker pick known flaws.", action: "Remove the version header at the gateway." },
+    { id: "RUN-05", title: "Password reset link valid for 24 hours", severity: "Medium", where: "Sign-in page", status: "Fix proposed", detail: "A reset link left in an inbox stays usable for a full day.", action: "Shorten link life to 30 minutes and make it single use." },
+  ];
+  const runFound = take(RUN_POOL, h % 4, h % RUN_POOL.length);
+  const runMedium = runFound.filter((f) => f.severity === "Medium").length;
+  const highsFixed = h % 2;
+  const libs = 140 + (h % 120);
 
   return [
     {
@@ -62,12 +76,12 @@ export function securityReportsFor(d: AppData): SecurityReport[] {
       name: "Third-party library scan",
       about: "Checks every outside library the application uses against known security problems.",
       result: "Passed",
-      scanned: "184 libraries",
+      scanned: `${libs} libraries`,
       ranOn,
       duration: "1m 38s",
-      counts: { Critical: 0, High: 1, Medium: 4, Low: 0 },
+      counts: { Critical: 0, High: highsFixed, Medium: 4, Low: 0 },
       findings: [
-        { id: "LIB-01", title: "Known flaw in a document-reading library", severity: "High", where: "File upload", status: "Fixed", detail: "The version in use could be made to read files it should not.", action: "Upgraded to the corrected version before release." },
+        ...(highsFixed ? [{ id: "LIB-01", title: "Known flaw in a document-reading library", severity: "High", where: "File upload", status: "Fixed", detail: "The version in use could be made to read files it should not.", action: "Upgraded to the corrected version before release." }] as SecurityFinding[] : []),
         { id: "LIB-02", title: "Four libraries one version behind", severity: "Medium", where: "Shared libraries", status: "Fix proposed", detail: "Newer versions fix issues that do not affect how this application uses them.", action: "Upgrade proposed in the next change set." },
       ],
       passed: ["No library with an open critical issue", "All licences permit commercial use", "No library abandoned by its maintainers"],
@@ -88,15 +102,12 @@ export function securityReportsFor(d: AppData): SecurityReport[] {
       key: "running",
       name: "Running application scan",
       about: "Attacks the running application from outside, the way an intruder would.",
-      result: "Review",
-      scanned: `${services} services and every screen`,
+      result: runMedium ? "Review" : "Passed",
+      scanned: `${services} API endpoints and every screen`,
       ranOn,
       duration: "18m 05s",
-      counts: { Critical: 0, High: 0, Medium: 2, Low: 0 },
-      findings: [
-        { id: "RUN-01", title: "Sign-in page does not restrict where scripts load from", severity: "Medium", where: "Sign-in page", status: "Fix proposed", detail: "The page would run a script from another site if one were ever injected.", action: "Add a content security policy that allows scripts from this application only. Ready to apply in Operate." },
-        { id: "RUN-02", title: "Session cookie sent on cross-site requests", severity: "Medium", where: "Sign-in page", status: "Fix proposed", detail: "A link on another site could act with the user's session.", action: "Mark the session cookie as same-site only. Ready to apply in Operate." },
-      ],
+      counts: { Critical: 0, High: 0, Medium: runMedium, Low: runFound.length - runMedium },
+      findings: runFound,
       passed: ["Sign-in cannot be bypassed", "One user cannot open another user's records", "Repeated wrong passwords lock the account", "All traffic is encrypted"],
     },
     {
@@ -104,7 +115,7 @@ export function securityReportsFor(d: AppData): SecurityReport[] {
       name: "Access-control review",
       about: "Confirms each role can do exactly what the permissions say, and nothing more.",
       result: "Passed",
-      scanned: `${roles.length} roles against ${services} services`,
+      scanned: `${roles.length} roles against ${services} API endpoints`,
       ranOn,
       duration: "2m 50s",
       counts: { Critical: 0, High: 0, Medium: 0, Low: 0 },

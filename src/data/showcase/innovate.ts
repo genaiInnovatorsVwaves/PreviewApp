@@ -26,7 +26,7 @@ export const procurement: Blueprint = {
       E(
         "Purchase request",
         "A request to buy goods or services, from the first ask to delivery",
-        "what is needed, requested by, department:Network/IT/Facilities/Marketing/Finance/Operations, vendor>Vendor, amount:money, needed by:date, cost centre, business reason:long",
+        "what is needed, requested by, department:Network/IT/Facilities/Marketing/Finance/Operations, vendor>Vendor, amount:money, needed by:date, cost centre>Cost centre, business reason:long",
         "Draft>Submitted>Budget checked>Approved>Ordered>Received|Rejected",
       ),
       [
@@ -156,7 +156,7 @@ export const fieldService: Blueprint = {
       E(
         "Work order",
         "A job to be done on site, from the request to verified completion",
-        "summary, job type:Install/Repair/Inspection/Preventive maintenance, priority:Low/Medium/High/Critical, site>Site, technician>Technician, scheduled for:date, estimated hours:num, parts cost:money, customer, work notes:long",
+        "summary, job type:Install/Repair/Inspection/Preventive maintenance, priority:Low/Medium/High/Critical, site>Site, technician>Technician, scheduled for:date, estimated hours:num, parts cost:money, customer>Customer, work notes:long",
         "Requested>Scheduled>Dispatched>On site>Completed>Verified|Cancelled",
       ),
       [

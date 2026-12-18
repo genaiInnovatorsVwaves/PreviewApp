@@ -19,6 +19,8 @@ import { billingCard, billing, billingModernization, bankingCard, banking, banki
 import type { CatalogCard, ModernizationInfo } from "./types";
 import type { Blueprint } from "./blueprints/blueprint";
 import { extend, procurementExtra, fieldServiceExtra, billingExtra, bankingExtra } from "./showcase/extended";
+import { ledgerCard, ledger, ledgerExtra, ledgerModernization, batchCard, batch, batchExtra, batchModernization, receivablesCard, receivables, receivablesExtra, receivablesModernization } from "./showcase/modernizeMainframe";
+import { orderOrchestrationCard, orderOrchestration, orderOrchestrationExtra, assuranceCard, assurance, assuranceExtra, assetHubCard, assetHub, assetHubExtra } from "./showcase/innovateOps";
 
 /** A modernized system: its rebuilt application, the documents written from the old code, and the before/after. */
 function modernized(card: CatalogCard, bp: Blueprint, modernization: ModernizationInfo): AppData {
@@ -26,12 +28,30 @@ function modernized(card: CatalogCard, bp: Blueprint, modernization: Modernizati
   return { ...generateDocGalleryAppData(card, app), chat: app.chat };
 }
 
-// Hand-written showcase applications.
+import { withSampleRows } from "./showcase/rows/apply";
+import { rows as ProcurementRows } from "./showcase/rows/procurement";
+import { rows as FieldServiceRows } from "./showcase/rows/field-service";
+import { rows as OrderOrchestrationRows } from "./showcase/rows/order-orchestration";
+import { rows as AssuranceRows } from "./showcase/rows/assurance";
+import { rows as AssetHubRows } from "./showcase/rows/asset-hub";
+import { rows as BillingRows } from "./showcase/rows/billing";
+import { rows as BankingRows } from "./showcase/rows/banking";
+import { rows as LedgerRows } from "./showcase/rows/ledger";
+import { rows as BatchRows } from "./showcase/rows/batch";
+import { rows as ReceivablesRows } from "./showcase/rows/receivables";
+
+// Hand-written showcase applications, with hand-written records for every record type.
 const showcase: Record<string, () => AppData> = {
-  [procurementCard.id]: () => expandBlueprint(procurementCard, extend(procurement, procurementExtra)),
-  [fieldServiceCard.id]: () => expandBlueprint(fieldServiceCard, extend(fieldService, fieldServiceExtra)),
-  [billingCard.id]: () => modernized(billingCard, extend(billing, billingExtra), billingModernization),
-  [bankingCard.id]: () => modernized(bankingCard, extend(banking, bankingExtra), bankingModernization),
+  [procurementCard.id]: () => expandBlueprint(procurementCard, withSampleRows(extend(procurement, procurementExtra), ProcurementRows)),
+  [fieldServiceCard.id]: () => expandBlueprint(fieldServiceCard, withSampleRows(extend(fieldService, fieldServiceExtra), FieldServiceRows)),
+  [orderOrchestrationCard.id]: () => expandBlueprint(orderOrchestrationCard, withSampleRows(extend(orderOrchestration, orderOrchestrationExtra), OrderOrchestrationRows)),
+  [assuranceCard.id]: () => expandBlueprint(assuranceCard, withSampleRows(extend(assurance, assuranceExtra), AssuranceRows)),
+  [assetHubCard.id]: () => expandBlueprint(assetHubCard, withSampleRows(extend(assetHub, assetHubExtra), AssetHubRows)),
+  [billingCard.id]: () => modernized(billingCard, withSampleRows(extend(billing, billingExtra), BillingRows), billingModernization),
+  [bankingCard.id]: () => modernized(bankingCard, withSampleRows(extend(banking, bankingExtra), BankingRows), bankingModernization),
+  [ledgerCard.id]: () => modernized(ledgerCard, withSampleRows(extend(ledger, ledgerExtra), LedgerRows), ledgerModernization),
+  [batchCard.id]: () => modernized(batchCard, withSampleRows(extend(batch, batchExtra), BatchRows), batchModernization),
+  [receivablesCard.id]: () => modernized(receivablesCard, withSampleRows(extend(receivables, receivablesExtra), ReceivablesRows), receivablesModernization),
 };
 import { generateDocGalleryAppData } from "./genericDocGallery";
 import { billingRatingEngineDocs } from "./docGalleries/billingRatingEngine";

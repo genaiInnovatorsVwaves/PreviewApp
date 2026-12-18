@@ -168,7 +168,7 @@ export interface UIUXConfig {
 
 export interface DataDictionaryField {
   name: string;
-  type: "Integer" | "String" | "Journal" | "Reference" | "DateTime" | "Boolean" | "Decimal";
+  type: "Integer" | "String" | "Journal" | "Reference" | "DateTime" | "Boolean" | "Decimal" | "Enum" | "Money";
   modifier?: "PK" | "FK" | "UK";
   validation: string;
   analytics?: string;
@@ -531,6 +531,8 @@ export interface ModernizationInfo {
   shifts?: { aspect: string; before: string; after: string }[];
   /** A screen of the old system, as fixed-width text lines. */
   legacyScreen: { title: string; lines: string[] };
+  /** What became of the rules found in the old code that are not enforced as business rules, largest first. */
+  ruleOutcomes?: { count: number; short: string; what: string }[];
   /** The analysis run that produced the documents. */
   run: { label: string; description: string; duration: string; facts: { label: string; value: string }[] }[];
 }

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Minus, Plus, Maximize2 } from "lucide-react";
 import type { AppData, DataDictionaryEntity } from "../../data/types";
+import { mysqlTypeShort } from "../../lib/mysqlType";
 import { cn } from "../../lib/utils";
 
 const BOX_WIDTH = 250;
@@ -70,7 +71,7 @@ function EntityBox({ table, innerRef, light }: { table: DataDictionaryEntity; in
               {f.modifier ? `${f.modifier} ` : ""}
               {f.name}
             </span>
-            <span className="shrink-0" style={{ color: "var(--vw-color-slate-500)" }}>{f.type}</span>
+            <span className="shrink-0" style={{ color: "var(--vw-color-slate-500)" }}>{mysqlTypeShort(f)}</span>
           </div>
         ))}
       </div>
@@ -101,7 +102,7 @@ function LightEntityBox({ table, innerRef }: { table: DataDictionaryEntity; inne
               )}
               {f.name}
             </span>
-            <span className="shrink-0" style={{ fontSize: "8.5px", color: "var(--grayColor500)" }}>{f.type}</span>
+            <span className="shrink-0" style={{ fontSize: "8.5px", color: "var(--grayColor500)" }}>{mysqlTypeShort(f)}</span>
           </div>
         ))}
       </div>

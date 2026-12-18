@@ -1,5 +1,6 @@
 import type { AppData } from "../data/types";
-import { areasFor, ctasFor, formulasFor, opaPoliciesFor, plural, schedulersFor, slasFor } from "./studioData";
+import { areasFor, ctasFor, opaPoliciesFor, plural, schedulersFor, slasFor } from "./studioData";
+import { calculationsFor } from "./studioDetail";
 
 /**
  * The Create stage's focus: one process, one role or one record type. Choosing one narrows
@@ -138,7 +139,7 @@ export function countsFor(d: AppData, s: Scope): Record<string, number> {
     aoa: n(areasFor(d), m.area),
     rules: n(d.createData.businessRules, m.rule),
     schedulers: n(schedulersFor(d), m.scheduler),
-    formula: n(formulasFor(d), m.formula),
+    formula: n(calculationsFor(d), m.formula),
     notifications: n(notificationsFor(d), m.notification),
     sla: n(slasFor(d), m.sla),
     opa: n(opaPoliciesFor(d), m.policy),

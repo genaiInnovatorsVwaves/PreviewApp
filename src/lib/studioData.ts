@@ -20,6 +20,19 @@ export interface Cta {
   approved: boolean;
   screens: string[];
   api: string;
+  /** The record type it works on, for record actions. */
+  entity?: string;
+  /** For a status change: the move it makes and when it is allowed. */
+  move?: { from: string; to: string; condition: string };
+  /** For a step done inside a process: the workflow and who does it. */
+  workflow?: string;
+  actor?: string;
+}
+
+/** Lowercases the first letter unless the text starts with a role's name. */
+function lcText(d: AppData, s: string): string {
+  const roles = [...(d.preview?.roles.map((r) => r.name) ?? []), ...d.createData.accessRoles.map((r) => r.name)];
+  return roles.some((r) => s.toLowerCase().startsWith(r.toLowerCase())) ? s.charAt(0).toUpperCase() + s.slice(1) : lc(s);
 }
 
 export function ctasFor(d: AppData): Cta[] {
@@ -28,7 +41,8 @@ export function ctasFor(d: AppData): Cta[] {
   for (const e of d.entities) {
     const mod = plural(e.name);
     const path = `${base}/${snake(plural(e.name)).replace(/_/g, "-")}`;
-    out.push({
+    // Audit, log and delivery records are written by the system alone, so nobody is offered "Add new" on them.
+    if (!/audit|log entr|deliver|status change|history/i.test(e.name)) out.push({
       title: `${mod}: Add new`,
       description: `Lets authorised users add a new ${lc(e.name)}, with field-level feedback when a required value is missing or a rule is not met.`,
       module: mod,
@@ -36,6 +50,7 @@ export function ctasFor(d: AppData): Cta[] {
       approved: true,
       screens: [`${mod} list`, `New ${e.name} form`],
       api: `POST ${path}`,
+      entity: e.name,
     });
     out.push({
       title: `${mod}: Board with filters and saved views`,
@@ -45,17 +60,20 @@ export function ctasFor(d: AppData): Cta[] {
       approved: true,
       screens: [`${mod} board`],
       api: `GET ${path}`,
+      entity: e.name,
     });
     if (e.lifecycle?.length) {
       for (const t of e.lifecycle.slice(0, 3)) {
         out.push({
           title: `${mod}: Move from ${t.from} to ${t.to}`,
-          description: `Moves a ${lc(e.name)} to ${t.to} when ${lc(t.condition.replace(/\.$/, ""))}; the change is audited.`,
+          description: `Moves ${/^[aeiou]/i.test(e.name) ? "an" : "a"} ${lc(e.name)} to ${t.to} when ${lcText(d, t.condition.replace(/\.$/, ""))}; the change is audited.`,
           module: mod,
           kind: "Action",
           approved: out.length % 4 !== 0,
           screens: [`${e.name} detail`],
           api: `PATCH ${path}/{id}/status`,
+          entity: e.name,
+          move: { from: t.from, to: t.to, condition: t.condition },
         });
       }
     }
@@ -71,6 +89,8 @@ export function ctasFor(d: AppData): Cta[] {
         approved: true,
         screens: [`${w.title} task`],
         api: `POST ${base}/workflows/${snake(w.title).replace(/_/g, "-")}/tasks/{taskId}/complete`,
+        workflow: w.title,
+        actor: s.actor,
       });
     }
   }
@@ -86,14 +106,20 @@ export interface AccessBoard {
   totals: { users: number; profiles: number; groups: number; ui: number; apis: number };
 }
 
-const PEOPLE = ["Ananya Rao", "Daniel Okafor", "Mei Tanaka", "Lucas Ferreira", "Priya Nair", "Tomás Herrera", "Sara Lindqvist", "Omar Haddad", "Grace Mbeki", "Viktor Novák", "Leila Farouk", "James Whitfield", "Hannah Schmidt", "Rahul Verma"];
+const PEOPLE = ["Ananya Rao", "Daniel Okafor", "Mei Tanaka", "Lucas Ferreira", "Priya Nair", "Tomás Herrera", "Sara Lindqvist", "Omar Haddad", "Grace Mbeki", "Viktor Novák", "Leila Farouk", "James Whitfield", "Hannah Schmidt", "Rahul Verma", "Chloé Martin", "Kwame Asante", "Elena Rossi", "Arjun Mehta", "Ingrid Dahl", "Marcus Bell", "Yuki Sato", "Fatima Zahra", "Diego Alvarez", "Nora Byrne"];
+/** Where an application's list of people starts, so each application has its own team. */
+const peopleFrom = (id: string) => [...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 5) % PEOPLE.length;
 
 export function accessFor(d: AppData): AccessBoard {
   const roles = d.createData.accessRoles;
-  const users = roles.flatMap((r, i) => [0, 1].map((k) => ({ name: PEOPLE[(i * 2 + k) % PEOPLE.length], login: r.name })));
+  const users = roles.flatMap((r, i) => [0, 1].map((k) => ({ name: PEOPLE[(peopleFrom(d.id) + i * 2 + k) % PEOPLE.length], login: r.name })));
   const resources = [...new Set(roles.flatMap((r) => r.permissions.map((p) => p.resource)))];
-  const groups = [...resources.flatMap((r) => [`${r}: view`, `${r}: work on`, `${r}: approve`]), "Full administration", "Read only"];
-  const ui = resources.flatMap((r) => ["View", "Create and edit", "Other actions"].map((a) => ({ module: r, action: a })));
+  // Only rights some profile actually holds: a record with no approval step has no "approve" group.
+  const held = (r: string, k: "view" | "work" | "approve") =>
+    roles.some((x) => x.permissions.some((p) => p.resource === r && (k === "view" ? p.read : k === "work" ? p.create || p.update || p.delete : p.approve)));
+  const LEVELS = [["view", "view", "View"], ["work", "work on", "Create and edit"], ["approve", "approve", "Other actions"]] as const;
+  const groups = [...resources.flatMap((r) => LEVELS.filter(([k]) => held(r, k)).map(([, g]) => `${r}: ${g}`)), "Full administration", "Read only"];
+  const ui = resources.flatMap((r) => LEVELS.filter(([k]) => held(r, k)).map(([, , a]) => ({ module: r, action: a })));
   const apis = d.createData.endpoints.map((e) => ({ method: e.summary, path: e.tag }));
   return {
     users,
@@ -221,6 +247,26 @@ export interface SlaTemplate {
   levels: { after: string; channel: "Email" | "Service desk ticket"; when: string; to: string[] }[];
 }
 
+/** The record a process works on: named in its title ("Bid lifecycle"), its first step, or its description. */
+export function entityOfWorkflow(d: AppData, w: AppData["createData"]["workflows"][number]): string {
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // The record named in the head of the title: "Invoice dispute to resolution" is about the dispute,
+  // so the record named last in the head wins; "Overdue account" finds "Customer account" by its last word.
+  const head = w.title.split(":")[0].split(/ to | from | and | with /i)[0];
+  const at = (t: string, name: string) => t.search(new RegExp(`\\b${esc(name)}s?\\b`, "i"));
+  // History and approval tables are never what a process is about.
+  const records = d.entities.filter((e) => !/ (status change|approval|attachment|comment|change record)$/i.test(e.name));
+  const exact = (t: string) =>
+    records
+      .map((e) => ({ e, i: at(t, e.name) }))
+      .filter((x) => x.i >= 0)
+      .sort((x, y) => y.i + y.e.name.length - (x.i + x.e.name.length) || y.e.name.length - x.e.name.length)[0]?.e.name;
+  const GENERIC = /^(check|record|item|run|line|step|task|type|rule|result)$/i;
+  const byWord = (t: string, pos: 0 | -1) =>
+    records.find((e) => { const w = e.name.split(" ").slice(pos)[0]; return w.length > 3 && !GENERIC.test(w) && at(t, w) >= 0; })?.name;
+  return exact(head) ?? byWord(head, -1) ?? exact(w.title) ?? byWord(head, 0) ?? exact(w.trigger ?? "") ?? exact(w.steps[0]?.label ?? "") ?? exact(w.description) ?? d.entities[0]?.name ?? "Record";
+}
+
 export function slasFor(d: AppData): SlaTemplate[] {
   const sevMap = ["High", "Medium", "Critical", "Low"] as const;
   return d.createData.workflows.map((w, i) => {
@@ -230,7 +276,7 @@ export function slasFor(d: AppData): SlaTemplate[] {
     const end = [...w.steps].reverse().find((s) => s.type === "end")?.label ?? "Completed";
     return {
       name: `${w.title.split(":")[0]}: service target`,
-      entity: d.entities[i % Math.max(1, d.entities.length)]?.name ?? "Record",
+      entity: entityOfWorkflow(d, w),
       measure: w.sla && w.sla !== "TBD" ? w.sla : "48 business hours",
       status: "Active",
       severity: sevMap[i % sevMap.length],

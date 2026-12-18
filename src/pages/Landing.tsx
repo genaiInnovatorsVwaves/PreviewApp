@@ -77,6 +77,27 @@ function Track({ p }: { p: ProjectProgress }) {
   );
 }
 
+/**
+ * Minutes since a project was last modified, by its place in the list: the first four within the last three days,
+ * the rest further back. Counted from the moment the list loads, so the newest work always looks recent.
+ */
+function modifiedMinutes(place: number, id: string): number {
+  const h = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const recent = [75 + (h % 100), 1440 + 180 + (h % 360), 2 * 1440 + (h % 420), 2 * 1440 + 600 + (h % 400)];
+  return place < recent.length ? recent[place] : Math.min(120, 3 + Math.floor(place * 0.6)) * 1440 + (h % 1200);
+}
+
+const modifiedOn = (place: number, id: string) => {
+  const d = new Date(Date.now() - modifiedMinutes(place, id) * 60_000);
+  return `${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}, ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}`;
+};
+
+/** Within the last day: "2 hr ago". Older: the date and time, e.g. "15 Dec 2026, 2:32 PM". */
+const whenShown = (place: number, id: string) => {
+  const m = modifiedMinutes(place, id);
+  return m < 1440 ? timeAgo(m).replace(/ minutes? ago/, " min ago").replace(/ hours? ago/, " hr ago") : modifiedOn(place, id);
+};
+
 export default function Landing({ platform, createMode = "agent" }: { platform?: PlatformKey; createMode?: "agent" | "git" }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -200,7 +221,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map(({ card, progress }) => {
+                  {rows.map(({ card, progress }, i) => {
                     const st = STATUS[progress.status];
                     const m = isModern(card);
                     return (
@@ -231,7 +252,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
                             <span className="truncate">{authorFullName(card.author)}</span>
                           </div>
                         </td>
-                        <td className="cx-num" style={{ fontSize: "0.8125rem" }}>{timeAgo(card.minutesAgo)}</td>
+                        <td className="cx-num" style={{ fontSize: "0.8125rem" }}><span title={modifiedOn(i, card.id)}>{whenShown(i, card.id)}</span></td>
                         <td>
                           <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.25rem" }}>
                             <span className="cx-btn is-ghost is-icon is-sm" title="Open project">
@@ -247,7 +268,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
               </div>
             ) : (
               <div className="cx-scroll no-scrollbar" style={{ flex: 1, alignContent: "start", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridAutoRows: "max-content", gap: "0.75rem", padding: "0 0 0.25rem" }}>
-                {rows.map(({ card, progress }) => {
+                {rows.map(({ card, progress }, i) => {
                   const st = STATUS[progress.status];
                   const m = isModern(card);
                   const owner = authorFullName(card.author);
@@ -292,7 +313,7 @@ export default function Landing({ platform, createMode = "agent" }: { platform?:
                       {/* Who and when */}
                       <div style={{ display: "flex", alignItems: "center", gap: "0.375rem", padding: "0.625rem 1rem", borderTop: "1px solid var(--grayColor100)", fontSize: "0.8125rem", color: "var(--cx-text-3)" }}>
                         <span style={{ color: "var(--cx-text-2)" }}>{owner}</span>
-                        <span className="cx-num" style={{ whiteSpace: "nowrap" }}>· {timeAgo(card.minutesAgo).replace(/ minutes? ago/, " min ago").replace(/ hours? ago/, " hr ago")}</span>
+                        <span className="cx-num" style={{ marginLeft: "auto", whiteSpace: "nowrap" }} title={`Last changed ${modifiedOn(i, card.id)}`}>{whenShown(i, card.id)}</span>
                       </div>
                     </div>
                   );
